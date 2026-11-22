@@ -362,3 +362,55 @@ Tests:
   check and a test row. The first green version counted 1542 lines, with `ScenarioParser` at 195, so its settings
   were moved into one map keyed by their keywords and the link line into its own class. The figure is left for
   the size checkpoint after M5.
+
+### M3. Selector and MII monitor (2026-11-22)
+
+Built to `docs/BUILD_PLAN.md` M3, after the oracle copy-back commit. The spec section 6 signatures are unchanged.
+`ActiveBackupSelector` also has `active()`, `reselect()` and `setReselect(Reselect)`, the setter the plan asks for:
+it only stores the policy (ASSUMPTIONS 18).
+
+- Split of work: the selector reads the monitor views and never changes them; the monitor changes every view.
+  `onLinkDisabled` applies ASSUMPTIONS 6 to up links only. When the active link is lost and no link is up, the
+  monitor calls `onNoActiveLink` (ASSUMPTIONS 16) and enables the link it returns at that same poll. That is the
+  only place `onNoActiveLink` is called; with an active link it changes nothing.
+- ASSUMPTIONS 15 is read as the oracle notes read it (gaps, item 4): a link in `DOWN` seen with carrier while no
+  link is active goes straight to `UP` and is made active through `onLinkEnabled`. "Started waiting earliest" in
+  ASSUMPTIONS 16 is the start of the link's current `GOING_UP` wait (gaps, item 2), the time `LinkState` keeps
+  with the view. Links not yet examined in a poll count by their view at that moment (gaps, item 1).
+- Waits end at the poll where the poll time is at least the wait start plus the effective delay. Effective delays
+  are whole multiples of `miimon`, so this is the poll ASSUMPTIONS 3 and 4 name.
+- Model notes: each view change gives one note, `<link> <VIEW>: <why>`, for example
+  `eth0 GOING_DOWN: carrier gone, waiting out downdelay 200`. `start()` adds one note at t=0 for each delay cut by
+  ASSUMPTIONS 2 (`downdelay 250 acts as 200: cut to a whole multiple of miimon 100`) and, with `miimon` 0, one note
+  that no polls run. These notes reach the M5 event log and so the golden hash.
+- `activeChanged` reasons: `active link disabled`, `active link disabled, no link up or waiting`,
+  `active link disabled, earliest waiting link used at once`, `link enabled with no active link`, and
+  `primary enabled, primary_reselect <policy>`.
+- Left for the manager: a link in `GOING_DOWN` whose carrier comes back while no link is active. ASSUMPTIONS 3 says
+  nothing else changes, so the bond keeps no active link although a link is `UP`. It can happen when the active
+  link is disabled while every other link is waiting out `downdelay`. No shipped scenario reaches it, and the
+  model follows the entry as written.
+
+Tests: one per rule R01 to R14 and R16, each display name starting with the rule id and its `howto_ref` from
+`rules/RULES.csv`. `ActiveBackupSelectorTest` (R07 to R12) moves views by hand and calls the event methods: the
+primary before earlier links on a failure, and not while it waits out `downdelay`; `always` twice over a slower
+primary; seven speed and duplex pairs for `better`, equal speed included; `failure` with a non-active link lost
+and a stored policy change that picks nothing; R11 and R12 under all three policies, with the primary down and
+with every link down at the first enslave. `MiiMonitorTest` (R01 to R06, R13, R14, R16) schedules carrier
+changes as injections in one `Simulation` with the monitor: a loss undone between polls is not seen, `miimon` 0,
+a carrier return inside the down wait, 250 acting as 200 and 290 acting as 200 with their notes, no link active
+then `updelay` skipped and later applied again, the earliest waiting link used before one declared earlier, and
+two bounces cancelling the up wait.
+
+Cross-check against the oracle's files: a scratch program outside the repo
+(`C:\scratch\failover-m3-check\M3OracleCheck.java`, run with `java -cp target/classes`) ran the selector and
+monitor, with a stand-in probe, over the 17 shipped scenario files and seed 42: 95 expectations checked, 0
+disagreements. Over `scenarios/pending/`: 2 of its 5 expectations disagree (`expect active eth0 at 2550` and
+`expect changes 2`), as expected while R18 only stores the policy. The stand-in probe is not the M4 probe, so the
+lost counts are checked again by `ScenarioFactoryTest` in M5. No oracle file was edited.
+
+- `.\mvnw.cmd -B "-Dtest=ActiveBackupSelectorTest,MiiMonitorTest" test`: BUILD SUCCESS, `Tests run: 15,
+  Failures: 0, Errors: 0, Skipped: 0`. `.\mvnw.cmd -B verify`: BUILD SUCCESS, `Tests run: 68, Failures: 0,
+  Errors: 0, Skipped: 0`, Maven's total time 19.507 s.
+- `.\demo.cmd counts`: 2017 lines in 39 files (cap 3700); largest class 167 lines, `MiiMonitorTest`. M3 added 516
+  lines against its budget of 450. The figure is left for the size checkpoint after M5.
