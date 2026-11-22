@@ -89,3 +89,61 @@ from them alone: `SCENARIO_FORMAT.md`, `ASSUMPTIONS.md` and `rules/RULES.csv` wi
 - `.\mvnw.cmd -B verify`: BUILD SUCCESS, `Tests run: 14, Failures: 0, Errors: 0, Skipped: 0`, Maven's total time
   35.231 s.
 - The pom's `<name>` stays as copied: spec section 3 item 1 allows only the artifactId to change in the pom.
+
+## Oracle step
+
+Build spec section 8. Expected outcomes are written by a separate agent from the HOWTO and the model choices, in
+a folder without the code. The manager prepared the folder; the orchestrator runs the oracle agent as its own
+step, because a build agent cannot start another agent.
+
+### Folder given to the oracle agent (2026-11-22)
+
+`C:\scratch\round2-oracle` did not exist before. The folder was made and filled in Git Bash, with the contract
+documents as committed in `a0df47fe9d116a068a85bc241999db1ff888c8e3`:
+
+```
+O=/c/scratch/round2-oracle/failover-bench; R=/c/Users/Alex/Projects/failover-bench
+test ! -e "$O" && mkdir -p "$O/rules"
+cp /c/scratch/round2-sources/test-engineering/linux-bonding-driver-howto.rst "$O/"
+cp "$R/SCENARIO_FORMAT.md" "$R/ASSUMPTIONS.md" "$O/"
+cp "$R/rules/RULES.csv" "$O/rules/"
+```
+
+Then the manager wrote `BRIEF.md` there with an editor. It holds the scenario table of spec section 5.4 and the
+link defaults, plus the task of spec section 8 step 2 (the files to write and what `oracle/NOTES.md` holds),
+the labels from the demo example in spec section 10, the notes on `failback-trap`, `tunnel-random-loss`,
+`bouncing-link` and the pending file, the wording rules of spec sections 7 and 15 that apply to the files it
+writes, and an instruction to log any gap in `ASSUMPTIONS.md` in its notes instead of editing that file.
+
+Files given: the saved HOWTO, `SCENARIO_FORMAT.md`, `ASSUMPTIONS.md`, `rules/RULES.csv` and `BRIEF.md`. No
+source code and no tests.
+
+Listing before the oracle step (`find . -type f | sort`, sizes in bytes, then `sha256sum`):
+
+```
+9239 ./ASSUMPTIONS.md
+7711 ./BRIEF.md
+7710 ./SCENARIO_FORMAT.md
+115943 ./linux-bonding-driver-howto.rst
+2516 ./rules/RULES.csv
+
+cccb591dda6aadd006d07f4f517442486d063384866c4960701a446eaf8b931f *./ASSUMPTIONS.md
+fce2c661ab050761ad4d93ca51b6d0a2dc09f1a62d898788fd5b0176435eb46e *./BRIEF.md
+37f152bf424c70acbe24755cdb3ea0819d529814b88c67a0c4eeb949291d4b96 *./SCENARIO_FORMAT.md
+818198e964b6d82b4702a0b72695806a9f05f46085f575cd4bca2ae9e502e2b3 *./linux-bonding-driver-howto.rst
+2d9ac3967d515c6ef1eb3755cdeaa2e2a326172d254373527e6488089cd283bd *./rules/RULES.csv
+```
+
+The three contract files hash the same as the repo's working tree at that commit, and the HOWTO the same as the
+saved source.
+
+Files expected back: `scenarios/*.txt` (17 files), `scenarios/pending/runtime-reselect-change.txt`,
+`rules/RULES.csv` with `scenarios` and `contrast` filled, and `oracle/NOTES.md`.
+
+Still to be recorded at copy-back: the listing after the oracle step, the copy-back command and the hash of the
+commit `test: scenario files and contrasts from the oracle step`.
+
+### Disagreement log
+
+None yet. Each entry will give the scenario, the expectation, the oracle value, the model value, the text relied
+on and which side changed (spec section 8 step 5).
