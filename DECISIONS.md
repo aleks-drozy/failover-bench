@@ -465,3 +465,70 @@ as expected while R18 only stores the policy. No oracle file was edited.
   version counted 2463; a gateway test of the first choice at start was dropped, because the R15 and R17 tests
   and `ActiveBackupSelectorTest` (R12) already cover it. The total is already above the 2,400 of the size
   checkpoint, which the plan runs after M5.
+
+### M5. Runner, event log, replay tests and scenario tests (2026-11-22)
+
+Built to `docs/BUILD_PLAN.md` M5. Public in `bench.run`: `ChangeEvent`, `ExpectationResult` (plus `expected()`, the
+expectation in its file words, used for test names and output), `RunResult` (plus `allMet()`), `EventLog` with
+`sha256(List<String>)`, and `Runner.run(Scenario, long seed, Function<Scenario, Gateway>)`, the one signature change
+logged in S3. `Runner.bondingGateway(Scenario)` is the factory that `Main` and the tests pass as
+`Runner::bondingGateway`; it lives in `bench.run` because `bench.gateway` must not depend on `bench.scenario`.
+
+- `EventLog` is the `GatewayListener` of the run, so model notes and link changes land in the log as the gateway
+  reports them. The package-private `RecordingGateway` stands between the probe and the gateway: it passes every
+  call on, adds a `lost` line for each lost packet, and measures outages as the plan defines them. All three kinds
+  of line are written while the events run, so the log is in run order with no sorting.
+- Order of work in `run`: schedule the injections (phase `INJECT`, file order), start the gateway, read its first
+  active link, start the probe, run to `duration`, add the summary line, check the expectations. Notes written by
+  `MiiMonitor.start()` (delay rounding, `miimon` 0) come first in the log, at t=0, before any t=0 injection line.
+- `expect active <link> at <t>` reads the `to` of the last change at or before t, else the first choice at t=0.
+  `actual` is in the expectation's own words (`active cell0 at 2550`, `changes 1`, `lost 5`) and, for no-change,
+  `<n> changes between <a> <b>`.
+- Injection words: `carrier-up <link>` without `warmup` when the warm-up is 0 (the parser stores an absent warm-up
+  as 0, so `warmup 0` in a file logs the same as no warm-up); a loss percent is logged as a whole number when it is
+  one, which is every parsed value.
+- `Main`: `run <name> [--seed N]` (seed 42 by default) looks in `scenarios/`, then `scenarios/pending/`; `replay`
+  only in `scenarios/` and needs `--seed`. A name is lower-case letters, digits and hyphens, and a seed 1 to 18
+  digits, so no name can reach outside `scenarios/`. `run` prints the log, one `met:` or `NOT MET:` line per
+  expectation with what the run showed, and `expectations met <k> of <n>`; exit 1 if one is not met. A parse
+  problem prints the parser's message and exits 2. M7 replaces this output with the timeline.
+- `CrossJvmReplayTest` sends the child's output to a file in a `@TempDir`, so a full pipe cannot stall it, and calls
+  `destroyForcibly()` then fails with a plain message if `waitFor(180, SECONDS)` runs out. The child inherits the
+  working directory, which Surefire sets to the repo root.
+- `RuntimeReselectChangeTest` carries the `@Disabled` text of spec section 11, split over two string pieces so the
+  line stays under 120 characters; the annotation value is the exact sentence.
+
+Golden hash: `GoldenHashTest` was left out of the first green `.\mvnw.cmd -B verify` (`Tests run: 184, Failures: 0,
+Errors: 0, Skipped: 1`). After it, `.\demo.cmd replay failback-trap --seed 42` run twice printed
+`sha256 d6db11d5fcfcdeca9ca783ee568d73951c1d8f2515dbba3a52ab23f778784db0` both times, exit 0, and that value was
+pinned as the literal. Any later change to it gets a line here.
+
+Scenario tests: `ScenarioFactoryTest` made 95 dynamic tests (one per `expect` line of the 17 shipped files, seed 42)
+and all 95 were met, so M5 adds nothing to the disagreement log. The pending file, run with `.\demo.cmd run
+runtime-reselect-change`, meets 3 of its 5 expectations and exits 1; the 2 not met (`active eth0 at 2550`, `changes 2`) wait for
+the R18 extension, as in M3 and M4. No oracle file was edited.
+
+Tests added: `ScenarioFactoryTest`, `ReplayDeterminismTest` (every shipped scenario twice in one JVM; also
+`failback-trap` logs the same with seeds 42 and 7, and `tunnel-random-loss` differs between seeds 1 and 2),
+`CrossJvmReplayTest`, `GoldenHashTest`, `RuntimeReselectChangeTest` (the one skipped test), `RunnerTest` (SHA-256 test
+vectors and the line-feed join; the first log lines and summary of `failback-trap`; longest outage 230 in
+`failback-trap`, 950 across two loss reasons in `all-down-first-up`, 1950 to the end of the run in `monitoring-off`;
+a test-only file in a `@TempDir` where six of seven expectations are wrong, each reported with what the run showed),
+and three `MainTest` cases (replay output and hash line, run exit 0 and 1, exit 2 for bad usage, a pending name in
+`replay` and a parse problem).
+
+- `.\mvnw.cmd -B verify`: BUILD SUCCESS, `Tests run: 185, Failures: 0, Errors: 0, Skipped: 1`, Maven's total time
+  52.642 s. `CrossJvmReplayTest` took 1.844 s in that run.
+- `.\demo.cmd counts`: 2988 lines in 56 files (cap 3700); largest class 167 lines, `MiiMonitorTest`. M5 added 538
+  lines against its budget of 330: 288 in main code (231 in `bench.run`, 57 in `Main`) and 250 in tests.
+
+### Size checkpoint after M5 (2026-11-22)
+
+Plan step 5 and spec section 16: the selector, monitor, runner and parser are green, and `.\demo.cmd counts` prints
+`Java lines (non-blank, non-comment, src/main plus src/test): 2988 in 56 files (cap 3700)`. That is over 2,400, so
+the cut order of spec section 16 applies before M6 starts. The M6 to M8 budgets add 930 lines, which would pass the
+3,700 cap. The cut items, in order, and where each falls: the `tunnel-random-loss` scenario and the seed sweep (M6;
+same-seed runs stay), the `--detail` timeline (M7), the `coverage` command (M6; `CoverageTest` and `RULES.csv`
+stay), the longest-outage column (`RecordingGateway` and `RunResult` in M5, the table in M7), unit tests beyond the
+minimums of spec section 11. Which items to apply is left to the manager; the M5 builder removed nothing, and no
+oracle file was touched.
