@@ -1,0 +1,25 @@
+name all-down-first-up
+story A train enters a tunnel where every uplink drops, and the first link to come back is put in use at once.
+duration 3500
+randomness no
+option miimon 100
+option updelay 200
+option primary eth0
+option primary_reselect always
+probe every 10
+link eth0 speed 1000 duplex full label wired uplink
+link cell0 speed 50 duplex full label cellular modem 1
+link cell1 speed 50 duplex full label cellular modem 2
+at 1030 carrier-down cell0
+at 1040 carrier-down cell1
+at 1150 carrier-down eth0
+at 2030 carrier-up cell1
+at 2150 carrier-up cell0
+at 2250 carrier-up eth0
+expect active none at 1200
+expect active none at 2099
+expect active cell1 at 2100
+expect no-change between 2100 2499
+expect active eth0 at 2500
+expect changes 3
+expect lost 95

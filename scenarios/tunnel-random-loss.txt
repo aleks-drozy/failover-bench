@@ -1,0 +1,19 @@
+name tunnel-random-loss
+story In a long tunnel both cellular modems lose a share of packets at random, and the modem in use loses carrier and is dropped after the down delay.
+duration 6000
+randomness yes
+option miimon 100
+option downdelay 200
+probe every 10
+link cell0 speed 50 duplex full label cellular modem 1
+link cell1 speed 50 duplex full label cellular modem 2
+at 1000 loss cell0 30
+at 1000 loss cell1 20
+at 3050 carrier-down cell0
+at 5000 loss cell0 0
+at 5000 loss cell1 0
+expect active cell0 at 3299
+expect active cell1 at 3300
+expect no-change between 3300 6000
+expect changes 1
+expect lost at-most 400

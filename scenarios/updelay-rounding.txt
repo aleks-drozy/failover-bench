@@ -1,0 +1,19 @@
+name updelay-rounding
+story The wired uplink of a train gets its cable back, with an up delay of 290 ms that is not a multiple of the 100 ms poll interval.
+duration 3500
+randomness no
+option miimon 100
+option updelay 290
+option primary eth0
+option primary_reselect always
+probe every 10
+link eth0 speed 1000 duplex full label wired uplink
+link cell0 speed 50 duplex full label cellular modem 1
+link cell1 speed 50 duplex full label cellular modem 2
+at 1050 carrier-down eth0
+at 2030 carrier-up eth0
+expect active cell0 at 1100
+expect active cell0 at 2299
+expect active eth0 at 2300
+expect changes 2
+expect lost 5

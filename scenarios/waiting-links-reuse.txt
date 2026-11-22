@@ -1,0 +1,18 @@
+name waiting-links-reuse
+story Leaving the depot, both cellular modems are still waiting out the up delay when the wired uplink is unplugged, and the modem that began waiting first is put in use at once.
+duration 3000
+randomness no
+option miimon 100
+option updelay 500
+probe every 10
+link eth0 speed 1000 duplex full label wired uplink
+link cell0 speed 50 duplex full carrier down label cellular modem 1
+link cell1 speed 50 duplex full carrier down label cellular modem 2
+at 1030 carrier-up cell1
+at 1130 carrier-up cell0
+at 1250 carrier-down eth0
+expect active eth0 at 1299
+expect active cell1 at 1300
+expect no-change between 1300 3000
+expect changes 1
+expect lost 5

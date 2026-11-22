@@ -1,0 +1,25 @@
+name failback-always
+story The wired uplink of a train loses its cable twice, and each time it comes back traffic moves back to it once the up delay has passed.
+duration 5000
+randomness no
+option miimon 100
+option updelay 200
+option primary eth0
+option primary_reselect always
+probe every 10
+link eth0 speed 1000 duplex full label wired uplink
+link cell0 speed 50 duplex full label cellular modem 1
+link cell1 speed 50 duplex full label cellular modem 2
+at 1050 carrier-down eth0
+at 2030 carrier-up eth0
+at 3000 carrier-down eth0
+at 4000 carrier-up eth0
+expect active eth0 at 1099
+expect active cell0 at 1100
+expect no-change between 1100 2299
+expect active eth0 at 2300
+expect active cell0 at 3000
+expect active cell0 at 4199
+expect active eth0 at 4200
+expect changes 4
+expect lost 5

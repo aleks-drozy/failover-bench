@@ -1,0 +1,19 @@
+name failback-trap-fixed
+story The same depot uplink that passes no traffic for 500 ms after its cable is back, now with an up delay of 600 ms.
+duration 3500
+randomness no
+option miimon 100
+option updelay 600
+option primary eth0
+option primary_reselect always
+probe every 10
+link eth0 speed 1000 duplex full label wired uplink
+link cell0 speed 50 duplex full label cellular modem 1
+link cell1 speed 50 duplex full label cellular modem 2
+at 1050 carrier-down eth0
+at 2030 carrier-up eth0 warmup 500
+expect active cell0 at 1100
+expect no-change between 1100 2699
+expect active eth0 at 2700
+expect changes 2
+expect lost 5

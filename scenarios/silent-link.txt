@@ -1,0 +1,15 @@
+name silent-link
+story Between two stations the cellular modem in use keeps carrier but passes nothing for 2 seconds, and the gateway stays on it.
+duration 4000
+randomness no
+option miimon 100
+probe every 10
+link cell0 speed 50 duplex full label cellular modem 1
+link cell1 speed 50 duplex full label cellular modem 2
+at 1050 silent cell0 on
+at 3050 silent cell0 off
+expect active cell0 at 1100
+expect active cell0 at 3049
+expect no-change between 0 4000
+expect changes 0
+expect lost 200

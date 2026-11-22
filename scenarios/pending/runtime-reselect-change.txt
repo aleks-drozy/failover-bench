@@ -1,0 +1,20 @@
+name runtime-reselect-change
+story With a cellular modem in use and the wired uplink back and up, the policy is changed from failure to always while the train is running.
+duration 3500
+randomness no
+option miimon 100
+option updelay 200
+option primary eth0
+option primary_reselect failure
+probe every 10
+link eth0 speed 1000 duplex full label wired uplink
+link cell0 speed 50 duplex full label cellular modem 1
+link cell1 speed 50 duplex full label cellular modem 2
+at 1050 carrier-down eth0
+at 2030 carrier-up eth0
+at 2550 set primary_reselect always
+expect active cell0 at 2300
+expect active cell0 at 2549
+expect active eth0 at 2550
+expect changes 2
+expect lost 5

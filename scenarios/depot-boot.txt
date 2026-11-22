@@ -1,0 +1,17 @@
+name depot-boot
+story The vehicle gateway boots at the depot with the wired uplink declared second as primary under the failure policy, then the train leaves and the cable is unplugged.
+duration 3000
+randomness no
+option miimon 100
+option primary eth0
+option primary_reselect failure
+probe every 10
+link cell0 speed 50 duplex full label cellular modem 1
+link eth0 speed 1000 duplex full label wired uplink
+link cell1 speed 50 duplex full label cellular modem 2
+at 1050 carrier-down eth0
+expect active eth0 at 0
+expect active eth0 at 1099
+expect active cell0 at 1100
+expect changes 1
+expect lost 5

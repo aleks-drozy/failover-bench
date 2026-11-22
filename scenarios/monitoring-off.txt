@@ -1,0 +1,15 @@
+name monitoring-off
+story Link monitoring is switched off on a moving train and the wired uplink loses its cable, so the gateway keeps sending on it.
+duration 3000
+randomness no
+option miimon 0
+probe every 10
+link eth0 speed 1000 duplex full label wired uplink
+link cell0 speed 50 duplex full label cellular modem 1
+link cell1 speed 50 duplex full label cellular modem 2
+at 1050 carrier-down eth0
+expect active eth0 at 1100
+expect active eth0 at 3000
+expect no-change between 0 3000
+expect changes 0
+expect lost 195

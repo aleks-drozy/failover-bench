@@ -1,0 +1,19 @@
+name failback-better-equal
+story At a small depot the wired uplink runs at the same 50 Mbps full duplex as the cellular modem in use, so under the better policy traffic stays on the modem when the uplink comes back.
+duration 3500
+randomness no
+option miimon 100
+option updelay 200
+option primary eth0
+option primary_reselect better
+probe every 10
+link eth0 speed 50 duplex full label wired uplink
+link cell0 speed 50 duplex full label cellular modem 1
+link cell1 speed 50 duplex full label cellular modem 2
+at 1050 carrier-down eth0
+at 2030 carrier-up eth0
+expect active cell0 at 1100
+expect active cell0 at 2300
+expect no-change between 1100 3500
+expect changes 1
+expect lost 5

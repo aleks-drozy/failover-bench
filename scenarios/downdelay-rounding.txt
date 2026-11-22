@@ -1,0 +1,16 @@
+name downdelay-rounding
+story The same depot switch, with a down delay of 250 ms that is not a multiple of the 100 ms poll interval.
+duration 3000
+randomness no
+option miimon 100
+option downdelay 250
+probe every 10
+link eth0 speed 1000 duplex full label wired uplink
+link cell0 speed 50 duplex full label cellular modem 1
+link cell1 speed 50 duplex full label cellular modem 2
+at 1050 carrier-down eth0
+expect active eth0 at 1299
+expect active cell0 at 1300
+expect no-change between 1300 3000
+expect changes 1
+expect lost 25
