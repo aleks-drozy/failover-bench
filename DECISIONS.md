@@ -414,3 +414,54 @@ lost counts are checked again by `ScenarioFactoryTest` in M5. No oracle file was
   Errors: 0, Skipped: 0`, Maven's total time 19.507 s.
 - `.\demo.cmd counts`: 2017 lines in 39 files (cap 3700); largest class 167 lines, `MiiMonitorTest`. M3 added 516
   lines against its budget of 450. The figure is left for the size checkpoint after M5.
+
+### M4. Bonding gateway and traffic probe (2026-11-22)
+
+Built to `docs/BUILD_PLAN.md` M4. The spec section 6 signatures are unchanged. `LossRun` is a top-level record in
+`bench.traffic`, beside `PacketOutcome`: the spec lists it with `TrafficProbe` without saying it is nested, and
+`RunResult` in M5 can import it directly.
+
+- `BondingGateway(BondConfig, List<LinkSpec>)` makes one `LinkState` per link in declaration order. `start` makes
+  the first choice (ASSUMPTIONS 8) and then starts the `MiiMonitor`. A gateway serves one run: a second `start`
+  throws `IllegalStateException`, and so do `inject` and `send` before `start`. An unknown link name throws
+  `no link named <name>`; the parser refuses an undeclared link first, so only hand-built injections reach it.
+- `inject` follows ASSUMPTIONS 9 and 11. `carrier-up` on a link without carrier sets carrier and the passing time
+  (now plus the warm-up); on a link that has carrier it changes nothing, its warm-up included. `SetReselect`
+  only stores the policy through `ActiveBackupSelector.setReselect` and adds one model note,
+  `primary_reselect <policy> stored, no new choice made (R18 not built)`. Only the pending file has a `set` line,
+  so the note is not in any shipped scenario's event log or the golden hash; the R18 extension replaces it.
+- `send(nowMs)` checks in the order of ASSUMPTIONS 10 and uses `nowMs` for the warm-up. It draws one
+  `nextDouble()` from `Simulation.random()` only for a packet that passes the first three checks on a link with a
+  loss percent above 0, and loses it when the value times 100 is below the percent (ASSUMPTIONS 11).
+- `TrafficProbe.start()` schedules the first packet at t=0 in phase `PACKET`; each packet schedules the next while
+  its time is below the duration. A duration of 0 sends nothing; an interval of 0 or less, or a negative
+  duration, is refused. A loss run goes on while consecutive packets are lost for the same reason; a delivered
+  packet or another reason starts a new run. A lost outcome with no reason is refused.
+
+Tests: `BondingGatewayTest` has the two rule tests that complete R01 to R17, display names starting with the rule
+id and its `howto_ref`: R15 runs the failback-trap story on two hand-built links with up delays 200 and 600 and
+compares the link changes and loss runs; R17 runs the silent-link story and checks no change, no model note and
+one `NOT_PASSING` run. Three more: a carrier-up on a link that has carrier, a stored policy that takes effect at
+the next enable (a case where the R18 choice would change nothing either way, so the test still holds once R18
+is written), and misuse. `TrafficProbeTest` (5): `NO_ACTIVE_LINK`; `CARRIER_DOWN` during a down wait, with the link
+also silent so the order is checked; `NOT_PASSING` in a warm-up the monitor never saw and in a silence, with runs
+split by reason and by a delivered packet; `RANDOM_LOSS` against a `Random(7)` replica, with no draw for a silent
+packet; and a 6000 ms run with all four reasons where sent equals delivered plus lost and the runs add up to the
+lost count.
+
+Cross-check against the oracle's files: a scratch program outside the repo
+(`C:\scratch\failover-m4-check\M4OracleCheck.java`, run with `java -cp "target\classes;C:\scratch\failover-m4-check\out"`)
+ran `BondingGateway` and `TrafficProbe` over the 17 shipped files with seed 42 (95 expectations) and over
+`tunnel-random-loss` with seeds 1 to 50 (250 more): 0 disagreements, every `expect lost` matched exactly, and
+sent equalled delivered plus lost in every run. `tunnel-random-loss` lost between 101 and 138 packets over seeds 1
+to 50 (its expectation is at most 400). The pending file disagrees on the same 2 of its 5 expectations as in M3,
+as expected while R18 only stores the policy. No oracle file was edited.
+
+- `.\mvnw.cmd -B "-Dtest=BondingGatewayTest,TrafficProbeTest" test`: BUILD SUCCESS, `Tests run: 10, Failures: 0,
+  Errors: 0, Skipped: 0`. `.\mvnw.cmd -B verify`: BUILD SUCCESS, `Tests run: 78, Failures: 0, Errors: 0,
+  Skipped: 0`, Maven's total time 33.565 s.
+- `.\demo.cmd counts`: 2450 lines in 44 files (cap 3700); largest class 167 lines, `MiiMonitorTest`. M4 added 433
+  lines against its budget of 300: 170 in the three main classes and 263 in the two test classes. A first green
+  version counted 2463; a gateway test of the first choice at start was dropped, because the R15 and R17 tests
+  and `ActiveBackupSelectorTest` (R12) already cover it. The total is already above the 2,400 of the size
+  checkpoint, which the plan runs after M5.
