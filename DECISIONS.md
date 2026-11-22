@@ -143,6 +143,119 @@ Files expected back: `scenarios/*.txt` (17 files), `scenarios/pending/runtime-re
 Still to be recorded at copy-back: the listing after the oracle step, the copy-back command and the hash of the
 commit `test: scenario files and contrasts from the oracle step`.
 
+### Copy-back (2026-11-22)
+
+The oracle agent reported that it wrote all 20 expected files. Listing after the oracle step, same commands as
+above, in Git Bash in `C:\scratch\round2-oracle\failover-bench`:
+
+```
+9239 ./ASSUMPTIONS.md
+7711 ./BRIEF.md
+7710 ./SCENARIO_FORMAT.md
+115943 ./linux-bonding-driver-howto.rst
+39029 ./oracle/NOTES.md
+7646 ./rules/RULES.csv
+757 ./scenarios/all-down-first-up.txt
+732 ./scenarios/bouncing-link.txt
+524 ./scenarios/clean-failover.txt
+597 ./scenarios/depot-boot.txt
+525 ./scenarios/downdelay-rounding.txt
+616 ./scenarios/downdelay-wait.txt
+785 ./scenarios/failback-always.txt
+679 ./scenarios/failback-better-equal.txt
+611 ./scenarios/failback-better-faster.txt
+667 ./scenarios/failback-failure.txt
+619 ./scenarios/failback-trap-fixed.txt
+697 ./scenarios/failback-trap.txt
+516 ./scenarios/monitoring-off.txt
+665 ./scenarios/pending/runtime-reselect-change.txt
+488 ./scenarios/silent-link.txt
+613 ./scenarios/tunnel-random-loss.txt
+613 ./scenarios/updelay-rounding.txt
+669 ./scenarios/waiting-links-reuse.txt
+5126 ./work/Check.java
+2516 ./work/RULES.orig.csv
+18222 ./work/Sim.java
+679 ./work/variants/always/failback-better-equal.txt
+666 ./work/variants/always/failback-failure.txt
+786 ./work/variants/failure/failback-always.txt
+
+cccb591dda6aadd006d07f4f517442486d063384866c4960701a446eaf8b931f *./ASSUMPTIONS.md
+fce2c661ab050761ad4d93ca51b6d0a2dc09f1a62d898788fd5b0176435eb46e *./BRIEF.md
+37f152bf424c70acbe24755cdb3ea0819d529814b88c67a0c4eeb949291d4b96 *./SCENARIO_FORMAT.md
+818198e964b6d82b4702a0b72695806a9f05f46085f575cd4bca2ae9e502e2b3 *./linux-bonding-driver-howto.rst
+fc306f3124f0f44b1befa7dac4d1142b4447750e01d4038418ea76ea8b5ec6eb *./oracle/NOTES.md
+5639e768fd72afb7a79e85beb6895ce9da02cd8e55d659f08123bceb2dad803e *./rules/RULES.csv
+132a901b72c2b2e21db7ab6be80c645e4a270c0b69fdfeea8e0efa172896b276 *./scenarios/all-down-first-up.txt
+81b24a8c62dd7da50e81e7c697e6e047fa2494029e2962f33a68a642c8fee49e *./scenarios/bouncing-link.txt
+0f392a2447c434fb44120a71d37792166682560fc77228c61594ac93a47255be *./scenarios/clean-failover.txt
+108c58572c6a3ccf372837c4fff2616c61e3cd0bfc1e227a09c9671c783857e6 *./scenarios/depot-boot.txt
+ed06d4f1c9f4589ba9b8c16806c16f7d7f59af6b6686262d91f1a25f06a37456 *./scenarios/downdelay-rounding.txt
+dac8e6d4f532c12c956202cfa9ffbeebaf61c670bd7b25260d7a6c64447a281c *./scenarios/downdelay-wait.txt
+85d96e6b3bcd8856c98a674fd0c5d46da6f2d39b6210d8f6e6e1816543be9273 *./scenarios/failback-always.txt
+e81a5fa1de4b0a518154e97c38b54fbe3f0c915273181a4b1c8c98a9833d40ec *./scenarios/failback-better-equal.txt
+67f53ad097c2c6ec9f582d4768cd09e8196a387073f6b3656ea92d5609630ec6 *./scenarios/failback-better-faster.txt
+1266b75b94148b8d989d9becd8035cdaee74455fc1b9f05bac122145e67f17ba *./scenarios/failback-failure.txt
+82672dea8dc928c03fe36a5755feb4558ec9d8baec1f9c6c33b3000f69f2012c *./scenarios/failback-trap-fixed.txt
+08e1cd19b06de016a95d84d32ab66f05e772dafe1a6a2bc0d39650e36ab0f81b *./scenarios/failback-trap.txt
+63b2d0a175ca70d2f91642092f51cf52d2f27f8a52335d05db219de220608014 *./scenarios/monitoring-off.txt
+36a2ae7fdfe5de4cc8d735237f0afa8b03a59747767d87bb9bf409fcefb686d4 *./scenarios/pending/runtime-reselect-change.txt
+6f801aa15a5feb9727106fdda1267c664d253f093880558600e4a07d1d1f0e8d *./scenarios/silent-link.txt
+e7a2b97655a36d49709c380e70c08c338086ed8155fc89b0185132430e5ba06c *./scenarios/tunnel-random-loss.txt
+773c3601b83af6cfcf25e0c7b46fbfb1c34841229367fa0cb28791c332976fbd *./scenarios/updelay-rounding.txt
+54cfdbd1366b2a038eb6e76365955419d75942a1287bb47257230d416e91a2b5 *./scenarios/waiting-links-reuse.txt
+0db7abfc91e13496cd230932e476478f02612507843d5b46c2755db3e8447aa4 *./work/Check.java
+2d9ac3967d515c6ef1eb3755cdeaa2e2a326172d254373527e6488089cd283bd *./work/RULES.orig.csv
+0d8162dde6c2f69b5c1f7e3bea664e83cf5dbbeddb5f3df56aabe38541759de7 *./work/Sim.java
+0673d58e24e03c808741da18c3da4c91291f1a552e0c38c72f29fd9f08ac83e3 *./work/variants/always/failback-better-equal.txt
+67069d564d73910fe79f4c0b561a977ea2b8a37ba62c025c8db8a0b675b9a543 *./work/variants/always/failback-failure.txt
+9f6ab0386138f0bea9e446b2c6afc5b6f7727ce75aed3db1e872b6752244fb11 *./work/variants/failure/failback-always.txt
+```
+
+- The four files given hash the same as before the step (`ASSUMPTIONS.md`, `BRIEF.md`, `SCENARIO_FORMAT.md` and
+  the HOWTO), and `work/RULES.orig.csv` hashes the same as the `rules/RULES.csv` that was given.
+- `work/` holds the oracle agent's own checking helper (`Check.java`, `Sim.java`), its copy of the CSV it was
+  given and three variant scenario files for its contrast runs. Spec sections 4 and 8 name none of these, so they
+  were not copied. The four given files were not copied back either: the repo keeps its committed contract
+  documents, and the HOWTO is cited, never copied (spec section 7).
+
+Checks on the 20 files before the copy, in Git Bash:
+
+- Each row of the returned `rules/RULES.csv` against the committed one: the header is unchanged, and for R01 to
+  R18 the `id`, `howto_ref`, quoted `statement` and `status` are unchanged. Only `scenarios` and `contrast` were
+  filled.
+- No byte at or above 128 and no carriage return in any of the 20 files. The dash, company-name, wording and
+  banned-word greps of spec criteria 18 to 21, run from the spec over `oracle`, `rules` and `scenarios`, printed
+  nothing.
+
+Copy-back command, Git Bash (one call, the lines after the first two joined with `&&`):
+
+```
+O=/c/scratch/round2-oracle/failover-bench; R=/c/Users/Alex/Projects/failover-bench
+test ! -e "$R/scenarios" && test ! -e "$R/oracle" && mkdir -p "$R/scenarios/pending" "$R/oracle"
+cp "$O"/scenarios/*.txt "$R/scenarios/"
+cp "$O/scenarios/pending/runtime-reselect-change.txt" "$R/scenarios/pending/"
+cp "$O/rules/RULES.csv" "$R/rules/RULES.csv"
+cp "$O/oracle/NOTES.md" "$R/oracle/"
+```
+
+Then `sha256sum -b` over `oracle`, `rules` and `scenarios` in the oracle folder, checked with `sha256sum -c` in
+the repo: all 20 files OK. No oracle file was edited.
+
+- Counts from the copied files: `ls scenarios/*.txt | wc -l` gives 17, `grep -h "^expect " scenarios/*.txt | wc -l`
+  gives 95, and the same over `scenarios/pending/*.txt` gives 5.
+- `git ls-files --eol scenarios rules oracle` after `git add`: `i/lf w/lf` for all 20 files.
+- `.\mvnw.cmd -B verify` after the copy: BUILD SUCCESS, `Tests run: 14, Failures: 0, Errors: 0, Skipped: 0`,
+  Maven's total time 25.343 s. `AsciiSourceTest` and `CoverageTest` now read the copied files.
+
+Commit `914ca1dbc258731ed3d222dc1bd6cc422eb6afed`, `test: scenario files and contrasts from the oracle step`: the
+18 scenario files, `rules/RULES.csv` and `oracle/NOTES.md`, nothing else. This record follows in its own commit.
+
+Left for the manager before M3: `oracle/NOTES.md` ends with "Gaps and ambiguities", 16 readings the oracle agent
+applied where `ASSUMPTIONS.md` leaves a choice open, without editing that file (among them entries 13, 15 and 16
+in items 1 to 4, a carrier change at a poll millisecond in item 13, and the timing of entry 18 in item 15). Any
+reading that changes `ASSUMPTIONS.md` is logged there and in the disagreement log below.
+
 ### Disagreement log
 
 None yet. Each entry will give the scenario, the expectation, the oracle value, the model value, the text relied
