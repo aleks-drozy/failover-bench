@@ -275,3 +275,32 @@ on and which side changed (spec section 8 step 5).
   links. The `Gateway` interface itself is unchanged, so the harness still sees only its four methods.
 - The event-log line format is fixed in the plan (M5) before the runner is built, so the golden hash is pinned
   once. The seed is left out of the log, so a scenario with `randomness no` logs the same for every seed.
+
+## Modules
+
+### M1. Simulation, shared types, determinism and structure tests (2026-11-22)
+
+Built to `docs/BUILD_PLAN.md` M1. The spec section 6 signatures are unchanged.
+
+- `Simulation`: "in the past" means before the last event run, in (time, phase) order. While a `POLL` event at
+  t runs, scheduling `INJECT` at t throws, and `POLL` or `PACKET` at t is allowed and runs after it. After
+  `runUntil(end)` the clock is at `end`; if the last event ran at `end`, its phase still counts. `runUntil` with
+  an end before the clock also throws.
+- The monitor view is its own enum, `bench.link.MonitorView`. A new `LinkState` is the link at the initial
+  enslave (ASSUMPTIONS 8): view `UP` with carrier, `DOWN` without, passing from 0, not silent, loss 0.
+- `BondConfig` rejects negative times and a null policy. The parser checks ranges first, so this guards
+  hand-built configs. Both effective delays are 0 with `miimon` 0, where ASSUMPTIONS 2 says they are unused.
+- `PacketOutcome.reason` is null for a delivered packet. The four reasons are String constants named as
+  ASSUMPTIONS 10 lists them. `Injection` nests its five records, so it needs no `permits` clause.
+- `DeterminismRulesTest` scans for the spec section 3 list plus the calls that read a wall clock, the default
+  time zone or the default locale (ground rule 29): `Clock.system`, `new Date()`, `TimeZone.getDefault`,
+  `Locale.getDefault`, and `toLowerCase` or `toUpperCase` with no argument. `printf` is checked like
+  `String.format` (first argument `Locale.ROOT`, also on the next line), because it formats with the default
+  locale. The scan reads plain text, comments included, so comments in main code must not name these calls.
+  Two of its tests feed the scanner bad snippets, so a scanner that finds nothing fails.
+- `StructureTest` also pins the three limits at 3700, 120 and 200, so lowering them in `LineCounter` fails the
+  build, and a `@TempDir` tree shows that each of the three problems is reported.
+- `.\mvnw.cmd -B verify`: BUILD SUCCESS, `Tests run: 28, Failures: 0, Errors: 0, Skipped: 0`, Maven's total
+  time 38.343 s. `.\demo.cmd counts`: 843 lines in 24 files (cap 3700), so M1 added 428 lines against its budget
+  of 250. Most of the excess is tests (each class has a failure case) and the accessors of `LinkState`. The
+  figure is left for the size checkpoint after M5.
