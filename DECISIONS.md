@@ -58,3 +58,34 @@ Largest class: 102 lines in src/main/java/bench/report/LineCounter.java (limit 2
 
 - `.\demo.cmd nonsense` printed `usage: [demo] | counts` and exited 2.
 - Git Bash: `bash ./demo.sh` printed the same one line and `bash ./demo.sh counts` the same block, both exit 0.
+
+### S2. Contract documents written before the oracle step (2026-11-22)
+
+Written by the manager from build spec sections 5.1 to 5.3, before any model code, so the oracle step can work
+from them alone: `SCENARIO_FORMAT.md`, `ASSUMPTIONS.md` and `rules/RULES.csv` with the columns `id`,
+`howto_ref`, `statement` and `status` filled and `scenarios` and `contrast` left empty for the oracle step.
+
+- `ASSUMPTIONS.md` holds the twelve model choices the spec lists (entries 1 to 12, same order) and eight more
+  (entries 13 to 20) for gaps found while writing it: the order of links within one poll, the choice when a link
+  is enabled, how rules R13 and R14 are read, `miimon` 0, the run length, a scenario with no primary, and how
+  the pending rule R18 is read. Entry 6 also names the R14 case before "none". Entries 1, 8 and 9 add that a
+  carrier change undone between two polls is not seen, that the initial enslave runs before any t=0 injection,
+  and that a warm-up ends at its own millisecond included.
+- "Up" in the model choices means the monitor view `UP`. A link waiting out `downdelay` stays enabled and
+  active but is not picked as a new active link.
+- `SCENARIO_FORMAT.md` adds to the spec's directive list: fixed error message texts (the parser test asserts
+  them), where a whole-file error is reported (last line, 0 for an empty file), runs of spaces accepted,
+  directives in any order, value ranges, `none` reserved as a link name, `randomness yes` without a `loss` line
+  as an error, and the format of the `scenarios` and `contrast` columns of `RULES.csv`. A scenario's rule ids
+  come from `RULES.csv`; scenario files have no rule directive, because the spec's format has none.
+- `RULES.csv`: `howto_ref` cites only the five option entries and sections 7.3 and 13.1, with the
+  `primary_reselect` case in brackets so the field holds no comma. Statements are this repo's own words and
+  are always in double quotes.
+- Tests: `AsciiSourceTest` (spec section 3) walks the repo, skipping `.git` and `target`, and fails on any byte
+  at or above 128 in `.java`, `.md`, `.yml`, `.cmd`, `.sh`, `.py`, `.properties`, `.csv`, `.txt` and `.xml`
+  files. A probe file with one accented letter, made and removed by hand, made it fail at the right line.
+  `CoverageTest` starts with the shape of `RULES.csv` (header, R01 to R18 in order, a cited reference, a quoted
+  statement, the status). Its scenario and contrast checks are added with `CoverageTable` after the oracle step.
+- `.\mvnw.cmd -B verify`: BUILD SUCCESS, `Tests run: 14, Failures: 0, Errors: 0, Skipped: 0`, Maven's total time
+  35.231 s.
+- The pom's `<name>` stays as copied: spec section 3 item 1 allows only the artifactId to change in the pom.

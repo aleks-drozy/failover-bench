@@ -1,0 +1,19 @@
+id,howto_ref,statement,scenarios,contrast,status
+R01,option miimon,"Every miimon milliseconds the monitor reads the carrier state of each link.",,,MODELLED
+R02,option miimon,"With miimon set to 0 there is no MII monitoring, so a change of carrier is not acted on.",,,MODELLED
+R03,option downdelay,"Once a loss of carrier is detected, the link is disabled only after downdelay milliseconds.",,,MODELLED
+R04,option downdelay,"A downdelay that is not a whole multiple of miimon is cut to the largest multiple of miimon below it.",,,MODELLED
+R05,option updelay,"Once carrier is detected again, the link is enabled only after updelay milliseconds.",,,MODELLED
+R06,option updelay,"An updelay that is not a whole multiple of miimon is cut to the largest multiple of miimon below it.",,,MODELLED
+R07,option primary,"While the primary link is available it is the link in use, subject to primary_reselect.",,,MODELLED
+R08,option primary_reselect (always),"Under the always policy, the primary takes over again each time it returns.",,,MODELLED
+R09,option primary_reselect (better),"Under the better policy, a returning primary takes over only if its speed and duplex beat those of the link in use.",,,MODELLED
+R10,option primary_reselect (failure),"Under the failure policy, the primary takes over only when the link in use fails while the primary is up.",,,MODELLED
+R11,option primary_reselect (first ignored case),"When no link is active, whichever link recovers first takes over, under any policy.",,,MODELLED
+R12,option primary_reselect (second ignored case),"When the links are first added to the bond, the primary is put in use, under any policy.",,,MODELLED
+R13,section 13.1,"When no link is active, updelay is skipped and the first link to come up is put in use straight away.",,,MODELLED
+R14,section 13.1,"When no link is active and several links are waiting out updelay, the one that began waiting earliest is put in use straight away.",,,MODELLED
+R15,section 13.1,"A link can show carrier for a while before it passes any traffic; updelay is the remedy.",,,MODELLED
+R16,section 13.1,"A link can bounce between up and down while it changes state; updelay can absorb short bounces.",,,MODELLED
+R17,section 7.3,"The MII monitor reads carrier only, so a link that keeps carrier while passing nothing is not failed over.",,,MODELLED
+R18,option primary_reselect (runtime change),"A change of primary_reselect while the bond is running makes it pick its best link again at once, by the new policy.",,,PENDING_HAND_WRITTEN
