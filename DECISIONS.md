@@ -147,3 +147,18 @@ commit `test: scenario files and contrasts from the oracle step`.
 
 None yet. Each entry will give the scenario, the expectation, the oracle value, the model value, the text relied
 on and which side changed (spec section 8 step 5).
+
+## Module plan
+
+### S3. Modules, and one spec signature changed (2026-11-22)
+
+- `docs/BUILD_PLAN.md` splits the rest of the spec into eight modules (M1 to M8) in dependency order, each with
+  a line budget and the acceptance criteria it serves. The size checkpoint of plan step 5 runs after M5, when
+  the selector, monitor, runner and parser are green. Line count before M1, from `.\demo.cmd counts`: 415 in 8
+  files (cap 3700).
+- `Runner.run` and `Flakecheck.run` take a `Function<Scenario, Gateway>` where spec section 6 has a
+  `Supplier<Gateway>`. `Flakecheck.run` gets one factory for every scenario, and `Gateway.start(Simulation,
+  GatewayListener)` carries no links or options, so a supplier could not build a gateway for each scenario's
+  links. The `Gateway` interface itself is unchanged, so the harness still sees only its four methods.
+- The event-log line format is fixed in the plan (M5) before the runner is built, so the golden hash is pinned
+  once. The seed is left out of the log, so a scenario with `randomness no` logs the same for every seed.
