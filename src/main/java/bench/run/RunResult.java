@@ -8,8 +8,7 @@ import java.util.List;
  * randomness no logs the same lines for every seed.
  */
 public record RunResult(String scenario, long seed, List<String> eventLog, String sha256, int sent, int delivered,
-        int lost, List<ChangeEvent> changes, List<LossRun> lossRuns, long longestOutageMs,
-        List<ExpectationResult> results) {
+        int lost, List<ChangeEvent> changes, List<LossRun> lossRuns, List<ExpectationResult> results) {
 
     /** True when every expectation of the scenario was met. */
     public boolean allMet() {

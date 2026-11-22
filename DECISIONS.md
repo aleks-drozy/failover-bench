@@ -532,3 +532,59 @@ same-seed runs stay), the `--detail` timeline (M7), the `coverage` command (M6; 
 stay), the longest-outage column (`RecordingGateway` and `RunResult` in M5, the table in M7), unit tests beyond the
 minimums of spec section 11. Which items to apply is left to the manager; the M5 builder removed nothing, and no
 oracle file was touched.
+
+### Cut order applied at the checkpoint (2026-11-22)
+
+Manager's decision on the checkpoint above. Spec section 16 says over 2,400 means applying the cut order now, and
+plan step 5 says the same over 65 percent of the cap (2,405 of 3,700). At 2988 both apply. The projection agreed:
+M1 to M5 added 2573 lines against budgets of 1650 (428 of 250, 658 of 320, 516 of 450, 433 of 300, 538 of 330), and
+at that rate the 930 lines budgeted for M6 to M8 would end near 4,400 before the test engineer and the review fixes.
+So all five items were applied, in order:
+
+1. The `tunnel-random-loss` scenario and the seed sweep. `git rm scenarios/tunnel-random-loss.txt` (the file is in
+   commit 914ca1d if it is ever wanted back). In `rules/RULES.csv` its name was taken out of the scenarios column of
+   R01 and R03, which keep `clean-failover` and `downdelay-wait`; their contrast text did not name it and is
+   unchanged. No expectation of any other scenario was edited. `oracle/NOTES.md` is unchanged, so its section 3.17
+   and the rows that name the file describe a scenario that no longer ships. `ReplayDeterminismTest` lost the test
+   that ran this file with seeds 1 and 2 (and `failback-trap` with seeds 42 and 7). `ScenarioFactoryTest` now makes
+   90 dynamic tests, not 95, because the file had 5 `expect` lines. The seed sweep was not built and leaves M6, with
+   the `seeds` parameter of `Flakecheck.run` and `FlakeReport`, a change to spec section 6 made by this cut. The
+   format keeps `randomness yes` and `loss`; the parser, gateway and probe support them and their tests stay, but no
+   shipped scenario uses them now. Criterion 10's random-loss part goes with this item (spec section 9), and the
+   "17 files" of spec section 11 becomes 16, as the stop line allows.
+2. The `--detail` timeline. Not built; dropped from M7. `run` keeps its M5 output (the event log, which already holds
+   the model notes, then one line per expectation), so there is no `--detail` flag and no `TimelinePrinter.detail`.
+3. The `coverage` command. Not built; dropped from M6 with `CoverageTable`. `CoverageTest` and `RULES.csv` stay, and
+   M6 gives `CoverageTest` the checks criterion 7 keeps. Criterion 7's command part goes with this item.
+4. The longest-outage column. Removed from `RecordingGateway` (the outage measure), `RunResult` (the
+   `longestOutageMs` component, a change to spec section 6 made by this cut), `Runner`, and `RunnerTest` (the
+   outage test and one assertion in the not-met test). The event log never held the outage, so the golden hash is
+   unchanged: `.\demo.cmd replay failback-trap --seed 42` printed
+   `sha256 d6db11d5fcfcdeca9ca783ee568d73951c1d8f2515dbba3a52ab23f778784db0` after the cut. M7's table drops the
+   column.
+5. Unit tests beyond the minimums of spec section 11. Removed: `BondConfigTest` (its rounding and `miimon` 0 cases
+   are also the R02, R04 and R06 rule tests; its check that negative times and a null policy are refused had no
+   other test, and `BondConfig` still refuses them); the three `BondingGatewayTest` tests that were not rule tests
+   (carrier-up on a link that has carrier, `SetReselect` only storing the policy, misuse refused); and
+   `ScenarioLoaderTest`'s shipped-file test (every shipped file is also loaded by `ScenarioFactoryTest` and
+   `ReplayDeterminismTest`, and the pending file is parsed again once `RuntimeReselectChangeTest` is enabled). Kept,
+   although beyond the minimums, because each is the only check of a spec contract: `RunnerTest`'s SHA-256 test
+   vectors and line-feed join, its log-line format test, and its test that every kind of expectation can fail and
+   says what the run showed. `LineCounterTest` is inherited tooling and stays. Dropped from the plans by this item
+   before being built: `TimelinePrinterTest` (M7), and further malformed parser rows (the table has 19, the minimum
+   is 12, so the test engineer adds valid cases only). These tests were cut for size under spec section 16, not to
+   get a green build: each passed in the last run before the cut (185 tests, 0 failures).
+
+After the cut:
+
+- `.\mvnw.cmd -B verify`: BUILD SUCCESS, `Tests run: 170, Failures: 0, Errors: 0, Skipped: 1`, Maven's total time
+  01:00 min. `ScenarioFactoryTest` ran 90.
+- `.\demo.cmd counts`: `Java lines (non-blank, non-comment, src/main plus src/test): 2853 in 55 files (cap 3700)`;
+  longest line 119 characters; largest class 167 lines, `MiiMonitorTest`.
+- Budgets for the rest, in counted lines: M6 150, M7 260, M8 120, the test engineer's step 140, the review fixes
+  100. Together 770, which puts the projection at 3,623 against the cap of 3,700. `docs/BUILD_PLAN.md` carries the
+  rewritten M6 to M8 briefs.
+- Stop rule: if `counts` after any step plus the budgets still to come passes 3,700, that step stops and reports. A
+  builder whose first green version is over its budget makes it leaner before committing. With the cut order used
+  up, any further room comes from leaner code or from more of item 5 (the `RunnerTest` tests kept above), never from
+  the list spec section 16 says is never cut.

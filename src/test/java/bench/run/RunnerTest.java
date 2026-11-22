@@ -13,7 +13,7 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-/** The event log format and hash of docs/BUILD_PLAN.md M5, the longest outage, and expectations not met. */
+/** The event log format and hash of docs/BUILD_PLAN.md M5, and expectations not met. */
 class RunnerTest {
 
     @TempDir
@@ -45,17 +45,6 @@ class RunnerTest {
         assertEquals(EventLog.sha256(trap.eventLog()), trap.sha256());
     }
 
-    /** From the first lost packet to the next packet sent, across loss reasons, or to the end of the run. */
-    @Test
-    void theLongestOutageSpansLossReasonsAndRunsToTheEnd() {
-        assertEquals(230, shipped("failback-trap").longestOutageMs());
-        RunResult allDown = shipped("all-down-first-up");
-        assertEquals(List.of("CARRIER_DOWN", "NO_ACTIVE_LINK"), List.of(allDown.lossRuns().get(0).reason(),
-                allDown.lossRuns().get(1).reason()));
-        assertEquals(2100 - 1150, allDown.longestOutageMs());
-        assertEquals(3000 - 1050, shipped("monitoring-off").longestOutageMs());
-    }
-
     @Test
     void eachExpectationNotMetSaysWhatTheRunShowed() throws IOException {
         List<String> lines = new ArrayList<>(List.of("name wrong", "story A test file.", "duration 1000",
@@ -75,6 +64,5 @@ class RunnerTest {
                 "false lost at-most 4 | lost 5", "false no-change between 150 200 | 1 changes between 150 200",
                 "true lost at-most 5 | lost 5"), shown);
         assertFalse(result.allMet());
-        assertEquals(50, result.longestOutageMs());
     }
 }

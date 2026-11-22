@@ -1,8 +1,6 @@
 package bench.gateway;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import bench.bond.BondConfig;
 import bench.bond.Reselect;
@@ -20,9 +18,8 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 /**
- * Rules R15 and R17, which need packets to show, and the gateway's own duties: the injections of ASSUMPTIONS 9,
- * a policy change that is only stored, and misuse. The two rule tests complete R01 to R17. The first choice at
- * t=0 is not a link change, so the change lists below start with the first failover.
+ * Rules R15 and R17, which need packets to show. The two rule tests complete R01 to R17. The first choice at t=0 is
+ * not a link change, so the change lists below start with the first failover.
  */
 class BondingGatewayTest {
 
@@ -100,49 +97,5 @@ class BondingGatewayTest {
         assertEquals(List.of(), changes);
         assertEquals(List.of(), notes, "no poll saw a carrier change");
         assertEquals(List.of(new LossRun(1050, 3040, 200, PacketOutcome.NOT_PASSING)), probe.lossRuns());
-    }
-
-    @Test
-    void carrierUpOnALinkThatHasCarrierChangesNothingItsWarmupIncluded() {
-        Simulation sim = new Simulation(42);
-        BondingGateway gateway = started(sim, new BondConfig(100, 0, 0, null, Reselect.ALWAYS),
-                link("eth0", 1000, true), link("cell0", 50, true));
-        at(sim, 500, gateway, new Injection.CarrierUp("eth0", 1000));
-        sim.runUntil(600);
-        assertEquals(new PacketOutcome(true, null), gateway.send(600));
-        at(sim, 710, gateway, new Injection.CarrierDown("eth0"));
-        at(sim, 750, gateway, new Injection.CarrierUp("eth0", 1000));
-        sim.runUntil(800);
-        assertEquals(Optional.of("eth0"), gateway.activeLink(), "the loss was undone before the 800 poll");
-        assertEquals(new PacketOutcome(false, PacketOutcome.NOT_PASSING), gateway.send(800));
-        sim.runUntil(1750);
-        assertEquals(new PacketOutcome(true, null), gateway.send(1750), "passing again from 750 plus 1000");
-    }
-
-    @Test
-    void setReselectStoresThePolicyForTheNextTimeThePrimaryIsEnabled() {
-        Simulation sim = new Simulation(42);
-        BondingGateway gateway = started(sim, new BondConfig(100, 0, 0, "eth0", Reselect.FAILURE),
-                link("eth0", 1000, true), link("cell0", 50, true));
-        at(sim, 1050, gateway, new Injection.CarrierDown("eth0"));
-        at(sim, 1500, gateway, new Injection.SetReselect(Reselect.ALWAYS));
-        at(sim, 2030, gateway, new Injection.CarrierUp("eth0", 0));
-        sim.runUntil(3000);
-        assertEquals(List.of("1100 eth0 cell0", "2100 cell0 eth0"), changes, "under failure cell0 would stay");
-        assertTrue(notes.contains("1500 primary_reselect always stored, no new choice made (R18 not built)"));
-    }
-
-    @Test
-    void misuseIsRefused() {
-        Simulation sim = new Simulation(42);
-        BondConfig config = new BondConfig(100, 0, 0, null, Reselect.ALWAYS);
-        BondingGateway notStarted = new BondingGateway(config, List.of(link("eth0", 1000, true)));
-        assertThrows(IllegalStateException.class, () -> notStarted.send(0));
-        assertThrows(IllegalStateException.class, () -> notStarted.inject(new Injection.CarrierDown("eth0")));
-        BondingGateway gateway = started(sim, config, link("eth0", 1000, true));
-        assertThrows(IllegalStateException.class, () -> gateway.start(sim, recorder), "one run per gateway");
-        IllegalArgumentException unknown = assertThrows(IllegalArgumentException.class,
-                () -> gateway.inject(new Injection.Silent("wifi0", true)));
-        assertEquals("no link named wifi0", unknown.getMessage());
     }
 }

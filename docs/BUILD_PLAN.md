@@ -1,6 +1,6 @@
 # Build plan
 
-Last updated: 2026-11-22
+Last updated: 2026-11-22 (cut order applied at the size checkpoint after M5)
 
 The build manager's split of the build spec into modules, in dependency order. The spec and the round 2 plan
 are the contract; this file says who builds what, in which order, and which acceptance criteria (spec
@@ -16,21 +16,28 @@ engineer, the reviews, the DevOps rehearsal, the cheat sheet and the acceptance 
 | M3 | Selector and MII monitor (the documented rules) | M1, oracle copy-back | 450 | 1, part of 3 and 8 |
 | M4 | Bonding gateway and traffic probe | M3 | 300 | 1, part of 2, 3 and 10 |
 | M5 | Runner, event log, replay tests, scenario tests | M2, M4 | 330 | 1, 3, 4, 5, 8 |
-| M6 | Flakecheck and coverage | M5 | 330 | 6, 7 |
-| M7 | Report, demo and full command line | M6 | 400 | 2, 8, 12 (commands), 13, 14 |
-| M8 | README and its drift tests | M7 | 200 | 12, 13, 21, 22, 23, 24 |
+| M6 | Flakecheck and coverage checks (after the cut) | M5 | 150 (was 330) | 6, 7 (the `CoverageTest` part) |
+| M7 | Report, demo and full command line (after the cut) | M6 | 260 (was 400) | 2, 8, 12 (commands), 13, 14 |
+| M8 | README and its drift tests | M7 | 120 (was 200) | 12, 13, 21, 22, 23, 24 |
 
 - Lines before M1: 415 (`.\demo.cmd counts` after the contract documents). The budgets add up to about 3,000,
   the spec's target, before the test engineer's additions. The hard cap is 3,700.
 - Checkpoint (plan step 5): after M5 the selector, monitor, runner and parser are green, so the manager runs
   `.\demo.cmd counts` and writes the figure into `DECISIONS.md`. Over 2,400 means the cut order (spec section
   16) is applied before M6 starts.
+- Checkpoint result: 2988 after M5, so all five items of the cut order were applied before M6 (`DECISIONS.md`,
+  "Cut order applied at the checkpoint"), leaving 2853. Budgets from here: M6 150, M7 260, M8 120, the test
+  engineer 140, the review fixes 100, which projects 3,623 against the cap. If `counts` after any step plus the
+  budgets still to come passes 3,700, that step stops and reports. A builder whose first green version is over
+  its budget makes it leaner before committing.
 - The oracle step needs only the committed contract documents, so it can run now. M1 and M2 may be built while
   it runs (the spec allows the parser in parallel). M3 starts only after the oracle files are copied back and
   committed.
 - After M5 the test engineer's step (spec section 17 item 2) can start: parser tables to at least 12 malformed
   and 8 valid cases with test-only files in `src/test/scenarios/`, `SeededInvariantsTest`, the unstable
-  `Gateway` double and the wrong-expectation scenario for `FlakecheckTest`.
+  `Gateway` double and the wrong-expectation scenario for `FlakecheckTest`. After the cut: the parser table already
+  has 19 malformed rows, so only valid cases are added (to at least 8); random loss in `SeededInvariantsTest` is
+  optional, because criterion 10's random-loss part went with `tunnel-random-loss`; budget 140 lines.
 
 ## Rules for every module
 
@@ -158,58 +165,81 @@ a literal after the first green run; any later change has a line in `DECISIONS.m
 A scenario test that fails is reported to the manager, who settles it as spec section 8 step 5 says and logs it
 in the disagreement log.
 
-## M6. Flakecheck and coverage
+Cut at the checkpoint: the longest outage (`RunResult.longestOutageMs` and its measure in `RecordingGateway`) was
+removed, and `tunnel-random-loss` with its seed test in `ReplayDeterminismTest`. The event log never held the
+outage, so the golden hash did not change.
 
-Builds:
+## M6. Flakecheck and coverage checks (after the checkpoint cut)
 
-- `bench.check`: `enum FlakeStatus`, `record FlakeRow`, `record FlakeReport` with `ready()`,
-  `Flakecheck.run(List<Scenario>, int sameSeedRuns, int seeds, Function<Scenario, Gateway>) -> FlakeReport`,
-  with the semantics in spec section 6 word for word: K same-seed runs (default 3, seed 42), the seed sweep 1 to
-  M (default 50) for `randomness yes` only, FAILING and FLAKY reasons, the replay command
-  `demo replay <name> --seed <n>`, lost min and max, and the label seed-independent for scenarios with
-  `randomness no`.
-- `bench.report.CoverageTable.load(Path rulesCsv, List<Scenario>)` with `rows()` and `gaps()`, reading the
-  CSV format in `SCENARIO_FORMAT.md`. R18 shows "pending hand-written extension".
-- `Main`: `flakecheck [--runs K] [--seeds M]` (READY exit 0, NOT READY exit 1 with each row's replay command)
-  and `coverage` (exit 1 on a gap). The output says flakecheck guards the harness's own determinism and
-  seed-independence and does not detect real-world flakiness.
+The seed sweep and the `coverage` command were cut at the checkpoint (spec section 16 items 1 and 3). Builds:
 
-Tests: `FlakecheckTest`, the builder's part (READY on the shipped scenarios; the seed sweep runs only for
-`randomness yes`; exit codes). The test engineer adds the unstable double and the wrong-expectation scenario.
-`CoverageTest` gains its checks through `CoverageTable` (every row other than R18 has a scenario and a
-contrast; every scenario file is named by a row; the scenarios named exist), replacing its own CSV split.
+- `bench.check`: `enum FlakeStatus { STABLE, FAILING, FLAKY }`; `record FlakeRow(String scenario, boolean
+  randomness, FlakeStatus status, String reason, String replayCommand, int minLost, int maxLost)`; `record
+  FlakeReport(List<FlakeRow> rows, int sameSeedRuns)` with `ready()`; `Flakecheck.run(List<Scenario>, int
+  sameSeedRuns, Function<Scenario, Gateway>) -> FlakeReport`. The `seeds` parameter of spec section 6 is gone with
+  the sweep. Every non-pending scenario runs K times (default 3) with seed 42. Different event-log hashes make it
+  FLAKY with the reason "same seed, different event log: a determinism bug"; an expectation not met makes it
+  FAILING. The replay command is `demo replay <name> --seed 42`. `minLost` and `maxLost` are over the K runs. A
+  `randomness no` row is labelled seed-independent. A `randomness yes` scenario (none ships now) gets the same-seed
+  runs only, and its row says the seed sweep is not built. READY when no row is FAILING or FLAKY.
+- A small reader of `rules/RULES.csv` in `bench.report` (rows as lists of fields, UTF-8 named), made from
+  `CoverageTest`'s own quoted-field split, which it replaces. M7's scenario table uses it for the rule ids. No
+  `CoverageTable` and no `coverage` command.
+- `Main`: `flakecheck [--runs K]` prints one line per scenario, then `READINESS READY` (exit 0) or `READINESS NOT
+  READY` with each FAILING or FLAKY row's reason and replay command (exit 1). The output says it guards the
+  harness's own determinism (same seed, same event log) and does not detect real-world flakiness. It does not
+  claim to check seed-independence, since the sweep is cut. The usage text lists no `coverage` and no `--seeds`.
 
-## M7. Report, demo and full command line
+Tests: `FlakecheckTest`, the builder's part: READY on the shipped scenarios, `flakecheck` exit 0 through `Main`,
+and `ready()` false for a report holding a FAILING row. The test engineer adds the unstable double (FLAKY, NOT
+READY, exit 1) and the wrong-expectation scenario (FAILING). `CoverageTest`, through the reader: every row other
+than R18 names at least one scenario and has a non-empty contrast; every scenario it names exists in `scenarios/`
+(R18's in `scenarios/pending/`); every non-pending scenario file is named by a row. Budget 150 counted lines.
 
-Builds `bench.report`: `TimelinePrinter.plain(Scenario, RunResult)` and `detail(...)`, `ScenarioTable.format`,
-`SampleOutput.headline()` and `table()`, and `Counts.block()` with one more line giving the number of
-non-pending scenario files and their expectations (the figure criterion 8 compares with `ScenarioFactoryTest`;
-`CountsTest` is updated from three lines to four). `Main` gets the full command line of spec section 6 and the
-demo of spec section 10, parts 1 to 6 in order: the header line word for word, the `failback-trap` timeline in
-plain words using the link labels, the contrast line (packets lost with reason `NOT_PASSING` in
-`failback-trap` and `failback-trap-fixed`, each run's whole lost count in brackets), the replay line, the
-scenario table and the flakecheck summary with the readiness line. `run <name> --detail` adds the model notes.
-Every figure printed comes from the run.
+## M7. Report, demo and full command line (after the checkpoint cut)
 
-Tests: `MainTest` replaced for the new command line (no arguments runs the demo, usage and parse errors exit 2,
-`.\demo.cmd` first line contains the model sentence), `TimelinePrinterTest`, and `AsciiOutputTest` (the output
-of `demo`, `sample headline`, `sample table` and `counts` has no character at or above 128).
+The `--detail` timeline and the longest-outage column were cut at the checkpoint (spec section 16 items 2 and 4),
+and `TimelinePrinterTest` with item 5. Builds `bench.report`: `TimelinePrinter.plain(Scenario, RunResult)`;
+`ScenarioTable.format(List<RunResult>)` with the columns scenario, rule ids (from `RULES.csv` through M6's
+reader), link changes, packets lost, and expectations met out of total; `SampleOutput.headline()` and `table()`;
+and `Counts.block()` with a fourth line giving the number of non-pending scenario files and their expectations
+(the figure criterion 8 compares with `ScenarioFactoryTest`; `CountsTest` goes from three lines to four).
+
+`Main` gets the command line of spec section 6 less the cut parts: no arguments or `demo`; `run <name> [--seed N]`
+with its M5 output unchanged (the event log, which already holds the model notes, then the expectation lines; no
+`--detail` flag and no `TimelinePrinter.detail`); `replay <name> --seed N`; `flakecheck [--runs K]`; `counts`;
+`sample headline|table`. Exit codes as in spec section 6. The demo of spec section 10, parts 1 to 6 in order: the
+header line word for word; the `failback-trap` story and its plain timeline using the link labels, with one line
+per loss run giving the count and the reason in plain words; the contrast line (packets lost with reason
+`NOT_PASSING` in `failback-trap` and `failback-trap-fixed`, each run's whole lost count in brackets, and never
+"none" unless the run prints 0); the replay line with the first 16 hex characters and "(.\demo.cmd on Windows,
+./demo.sh elsewhere)"; the scenario table; the flakecheck summary (same-seed runs per scenario and how many were
+identical; no seed-sweep line) and the readiness line. Every figure printed comes from the run. Keep `Main` under
+150 lines by building the demo text in `bench.report`.
+
+Tests: `MainTest` rewritten for the new command line at no more than its current 95 counted lines (no arguments
+runs the demo and its first line holds the model sentence; usage and parse errors exit 2; the last line of
+`replay` is the sha256 line; `run` exits 1 when an expectation is not met); `AsciiOutputTest` (the output of
+`demo`, `sample headline`, `sample table` and `counts` has no character at or above 128); `CountsTest` at four
+lines. Budget 260 counted lines.
 
 ## M8. README and its drift tests
 
 Builds `README.md` to spec section 12, first screen first: title, the first line of the spec word for word,
 the `sample headline` block between `sample:headline:start` and `sample:headline:end`, the model line, what
-this shows, and the draft role line. Below it: how to run, the `sample table` block, the `counts` block, how it
-works, how the tests were checked, limits, next step, licence and sources. Timing figures come only from
+this shows, and the draft role line. Below it: how to run (`.\demo.cmd`, `.\demo.cmd replay failback-trap --seed
+42`, `.\demo.cmd flakecheck`, `.\mvnw.cmd -B verify`), the `sample table` block, the `counts` block, how it works,
+how the tests were checked, limits, next step, licence and sources. Timing figures come only from
 `evidence/timings.txt`, which the DevOps step writes; until it exists the README lists the commands without
-times.
+times. Nothing in the README describes a cut part (seed sweep, `coverage` command, `--detail`, longest outage)
+as built.
 
 Tests: `ReadmeBlocksTest` (each block between markers equals the command output, with carriage returns, paths
 and the hash suffix normalised), `ReadmeFirstScreenTest` (no prose sentence above the first `## ` heading over
 25 words, no JUnit test count, the first line free of the networking terms spec criterion 12 lists), and
 `FixturePathCaseTest` (every data file path the code opens matches `Path.toRealPath()` in letter case). Before
 committing, the builder runs the grep checks of spec criteria 18 to 23 from the spec, without writing their
-patterns into any file.
+patterns into any file. Budget 120 counted lines.
 
 ## Cut order (spec section 16)
 
@@ -218,3 +248,6 @@ sweep (M6, keep same-seed runs), the `--detail` timeline (M7), the `coverage` co
 and `RULES.csv`), the longest-outage column (M5 and M7), unit tests beyond the minimums in spec section 11. Never
 cut: the oracle's scenarios and contrasts, the replay and golden hash tests, the failback-trap pair, the model
 line, the README drift tests, the ASCII and determinism tests.
+
+Applied in full at the size checkpoint after M5 (2988 lines), as `DECISIONS.md` records under "Cut order
+applied at the checkpoint".

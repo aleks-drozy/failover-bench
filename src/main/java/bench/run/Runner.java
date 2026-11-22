@@ -56,7 +56,7 @@ public final class Runner {
         }
         List<String> lines = log.lines();
         return new RunResult(scenario.name(), seed, lines, EventLog.sha256(lines), probe.sent(), probe.delivered(),
-                probe.lost(), changes, probe.lossRuns(), gateway.longestOutageMs(scenario.durationMs()), results);
+                probe.lost(), changes, probe.lossRuns(), results);
     }
 
     private static ExpectationResult check(Expectation expectation, String firstActive, List<ChangeEvent> changes,
