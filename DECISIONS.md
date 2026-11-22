@@ -304,3 +304,61 @@ Built to `docs/BUILD_PLAN.md` M1. The spec section 6 signatures are unchanged.
   time 38.343 s. `.\demo.cmd counts`: 843 lines in 24 files (cap 3700), so M1 added 428 lines against its budget
   of 250. Most of the excess is tests (each class has a failure case) and the accessors of `LinkState`. The
   figure is left for the size checkpoint after M5.
+
+### M2. Scenario parser (2026-11-22)
+
+Built to `docs/BUILD_PLAN.md` M2. The spec section 6 signatures are unchanged. Public: `Scenario`,
+`TimedInjection`, `Expectation` (its five records nested, as `Injection` does), `ScenarioException`,
+`ScenarioParser.parse(Path)` and `ScenarioLoader.load(Path folder)`, the loader the plan asks for. Package-private
+helpers: `ScenarioLine` (one line's tokens and the shared checks), `LinkLine` (a `link` line) and
+`AtAndExpectLines` (the second pass). `ScenarioParser` was split this way to stay near the 150-line aim.
+
+- `ScenarioException` is unchecked. `getMessage()` is the whole `scenario <file> line <n>: <message>`;
+  `file()`, `line()` and `problem()` give the parts, `problem()` being the message as worded in the table.
+- Order of work: the first pass sorts the lines (unknown directive, duplicate, malformed, `link` lines); then the
+  whole-file checks at the last line (`missing directive` for name, story, duration and randomness in that order,
+  then expect, then the link count); then the setting values (name against the file name, numbers, allowed
+  words, `option primary` declared); then the `at` and `expect` lines in file order; then `randomness yes` without
+  a `loss` line. A file with several problems reports the first in this order.
+- `ScenarioLoader.load` takes the `.txt` files directly in the folder, so nothing from `pending/`, sorted by the
+  file name string. A hyphen sorts before a dot, so `failback-trap-fixed.txt` comes before `failback-trap.txt`,
+  and every later table follows this order.
+
+Readings of `SCENARIO_FORMAT.md` where its text leaves a choice (for the manager to confirm or move into that
+file; the test engineer's malformed files should expect these):
+
+1. `<directive>` in `malformed <directive> line` and `duplicate directive <directive>` is the directive's
+   keywords from the directive list, without its values: `name`, `story`, `link`, `option miimon`, `probe every`,
+   `at carrier-up`, `at set primary_reselect`, `expect active`, `expect lost`, `expect no-change between`. A line
+   that stops before its second keyword uses the first alone (`malformed option line`, `malformed at line`).
+2. `unknown directive <word>` is for the first word of a line. An unknown word after `at <ms>` or `expect` uses
+   the allowed-values message, for example `explode is not one of: carrier-down carrier-up silent loss set`.
+3. `randomness yes needs a loss line` is reported at the `randomness` line. A `loss` line with percent 0 counts.
+4. `expect lost <n> needs randomness no` prints the number, for example `expect lost 5 needs randomness no`.
+5. A number has one to nine digits. A longer one is refused as `not a whole number: <token>`, so every value
+   fits an int.
+6. `story` and `label` text is the line's remaining tokens joined by single spaces, so runs of spaces collapse.
+   A link with no label gets its name as `LinkSpec.label`, which is what the timeline shows.
+7. `TimedInjection.fileOrder` is the line's place among the file's `at` lines, from 0, and the list is in file
+   order, so the runner can schedule injections in that order (ASSUMPTIONS 5).
+
+Tests:
+
+- `ScenarioParserTest`: one file with every directive, in a mixed order and in a folder named `pending`
+  (declaration order of links, file order of injections at the same millisecond and with an earlier time on a
+  later line, runs of spaces, a leading space, comment and blank lines); the defaults, in a file with CRLF line
+  ends; a table of 19 one-line changes to a valid file, the nine problems of spec section 5.3 first, then one row
+  for each other message of the format's error table, each asserting the file in forward slashes, the line and the
+  message; and whole-file problems at the last line, or line 0 for an empty file. The test-only malformed files
+  in `src/test/scenarios/` are left for the test engineer, as the plan says.
+- `ScenarioLoaderTest`: file name order with `pending/` and a non-`.txt` file skipped; a broken file stops the
+  load with its own name and message; every shipped file parses, with one injection per `at` line and one
+  expectation per `expect` line, and the pending file parses with its policy change. No oracle file was edited.
+- `.\mvnw.cmd -B "-Dtest=ScenarioParserTest" test`: BUILD SUCCESS, `Tests run: 22, Failures: 0, Errors: 0,
+  Skipped: 0`. `.\mvnw.cmd -B verify`: BUILD SUCCESS, `Tests run: 53, Failures: 0, Errors: 0, Skipped: 0`,
+  Maven's total time 33.843 s.
+- `.\demo.cmd counts`: 1501 lines in 35 files (cap 3700); largest class 157 lines, `ScenarioParserTest`. M2
+  added 658 lines against its budget of 320. The format's error table has 21 messages and each needs its own
+  check and a test row. The first green version counted 1542 lines, with `ScenarioParser` at 195, so its settings
+  were moved into one map keyed by their keywords and the link line into its own class. The figure is left for
+  the size checkpoint after M5.
