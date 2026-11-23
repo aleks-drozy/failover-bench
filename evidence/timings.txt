@@ -1,0 +1,110 @@
+failover-bench: clean-clone rehearsal and demo timings
+
+Run on 2026-11-23 by the AI agent that ran the DevOps step (round 2 plan section (d) step 9). Written with an
+editor as UTF-8, not by shell redirection. Every figure below was printed by a command run in this rehearsal.
+
+Machine: Windows 11 Home 10.0.26200, JDK 26.0.1, Git 2.54.0.windows.1 with core.autocrlf true (set in the
+system git config), 7711036 KB of physical memory in total.
+
+1. Clone
+
+git clone of this repo at commit 867b62593f9f81bf701a44ac535120aacf942e40 into a scratch folder,
+C:\scratch\failover-bench-clone. Every command below ran in that clone, except the java Hello.java baseline.
+The clone and every scratch folder made for this step were deleted afterwards.
+
+2. File modes and line endings (in the clone; tabs shown as spaces)
+
+$ git ls-files -s mvnw demo.sh
+100755 ba85eac75216132f00c74f1e267a51b070048e6b 0 demo.sh
+100755 bd8896bf2217b46faa0291585e01ac1a3441a958 0 mvnw
+
+$ git ls-files --eol mvnw demo.sh scenarios rules
+i/lf    w/lf    attr/text eol=lf        demo.sh
+i/lf    w/lf    attr/text eol=lf        mvnw
+i/lf    w/lf    attr/text eol=lf        rules/RULES.csv
+i/lf    w/lf    attr/text eol=lf        scenarios/all-down-first-up.txt
+i/lf    w/lf    attr/text eol=lf        scenarios/bouncing-link.txt
+i/lf    w/lf    attr/text eol=lf        scenarios/clean-failover.txt
+i/lf    w/lf    attr/text eol=lf        scenarios/depot-boot.txt
+i/lf    w/lf    attr/text eol=lf        scenarios/downdelay-rounding.txt
+i/lf    w/lf    attr/text eol=lf        scenarios/downdelay-wait.txt
+i/lf    w/lf    attr/text eol=lf        scenarios/failback-always.txt
+i/lf    w/lf    attr/text eol=lf        scenarios/failback-better-equal.txt
+i/lf    w/lf    attr/text eol=lf        scenarios/failback-better-faster.txt
+i/lf    w/lf    attr/text eol=lf        scenarios/failback-failure.txt
+i/lf    w/lf    attr/text eol=lf        scenarios/failback-trap-fixed.txt
+i/lf    w/lf    attr/text eol=lf        scenarios/failback-trap.txt
+i/lf    w/lf    attr/text eol=lf        scenarios/monitoring-off.txt
+i/lf    w/lf    attr/text eol=lf        scenarios/pending/runtime-reselect-change.txt
+i/lf    w/lf    attr/text eol=lf        scenarios/silent-link.txt
+i/lf    w/lf    attr/text eol=lf        scenarios/updelay-rounding.txt
+i/lf    w/lf    attr/text eol=lf        scenarios/waiting-links-reuse.txt
+
+$ git ls-files --eol demo.cmd mvnw.cmd
+i/lf    w/crlf  attr/text eol=crlf      demo.cmd
+i/lf    w/crlf  attr/text eol=crlf      mvnw.cmd
+
+git ls-files --eol over all 106 tracked files at that commit: every file is i/lf in the index (a filter for
+any other index value printed nothing). After all the builds below, git status --short --ignored in the clone
+listed only the ignored target/ folder, so no build changed a tracked file.
+
+3. Git Bash, warm Maven cache
+
+bash ./mvnw -B verify: exit 0, BUILD SUCCESS,
+  Tests run: 212, Failures: 0, Errors: 0, Skipped: 1
+  Maven total time 01:16 min; 111 s from start to end by date +%s.
+bash ./demo.sh: exit 0, 35 s by date +%s. First line is the header with "a model of the documented Linux
+  bonding active-backup rules, not tested against a Linux kernel", last line READINESS READY. A search of its
+  output for bytes outside ASCII found 0 lines.
+
+4. Cold-cache build, PowerShell
+
+.\mvnw.cmd -B "-Dmaven.repo.local=C:\scratch\failover-bench-cold-repo" verify
+  The folder was made just before the run and held 0 items.
+  exit 0, BUILD SUCCESS
+  Tests run: 212, Failures: 0, Errors: 0, Skipped: 1
+  Maven total time 01:05 min; Measure-Command 82.9 s.
+  193 "Downloaded from central" lines, every one from https://repo.maven.apache.org. 523 files in the folder
+  afterwards. The Maven 3.9.16 distribution was not downloaded again: the wrapper keeps it in its own cache under
+  ~/.m2/wrapper/dists (there since 2026-11-22), which maven.repo.local does not move, and the log has no wrapper
+  or distribution line.
+
+5. Five green runs in a row, PowerShell, warm Maven cache
+
+.\mvnw.cmd -B verify, five times one after another in the clone, with target/ kept between runs. These came
+after the Git Bash build and the cold-cache build above, which were also green.
+
+  run  exit  result         tests                                               Maven total  Measure-Command
+  1    0     BUILD SUCCESS  Tests run: 212, Failures: 0, Errors: 0, Skipped: 1  01:07 min    88.4 s
+  2    0     BUILD SUCCESS  Tests run: 212, Failures: 0, Errors: 0, Skipped: 1  52.187 s     74.4 s
+  3    0     BUILD SUCCESS  Tests run: 212, Failures: 0, Errors: 0, Skipped: 1  51.515 s     75.4 s
+  4    0     BUILD SUCCESS  Tests run: 212, Failures: 0, Errors: 0, Skipped: 1  51.834 s     74.8 s
+  5    0     BUILD SUCCESS  Tests run: 212, Failures: 0, Errors: 0, Skipped: 1  52.224 s     75.0 s
+
+6. Demo timing protocol (R2-D28)
+
+- No Maven build was running in this session: Get-Process java,javaw found 0 processes. Nothing of Alex's was
+  closed. Started 2026-11-23 03:05:36, ended 03:07:37 (Get-Date).
+- Free physical memory, (Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory, in KB:
+  2016536 before the baseline runs, 2060900 before the demo runs, 2094324 after them.
+- Baseline: a one-line Hello.java in C:\scratch\failover-bench-hello\ (never in the repo, deleted afterwards),
+  Measure-Command { java Hello.java }, three runs, each exit 0:
+  5.147 s, 5.131 s, 5.004 s. Median 5.131 s.
+- Demo: Measure-Command { .\demo.cmd } in the clone, three runs, each exit 0:
+  35.807 s, 33.207 s, 34.088 s. Median 34.088 s.
+- Demo median over baseline median: 6.64.
+- Result: PASS. The demo median is over 30 seconds, so the ratio rule applies, and 6.64 is at most 10. The
+  median is under the 120 second hard limit.
+
+7. Workflow file, checked against build spec section 3
+
+- .github/workflows/ci.yml is byte for byte the file at eu261-rules-engine tag skeleton-green (cmp found no
+  difference), as spec section 3 requires.
+- It has what the spec lists: a matrix of ubuntu-latest and windows-latest, Temurin 25 through
+  actions/setup-java, ./mvnw -B verify and ./demo.sh in bash, and an upload of target/surefire-reports with
+  if: always(). It runs on push and pull_request with contents: read. Its upload also lists report/, which this
+  repo never creates; that line came with the skeleton file and is left as it is.
+- Its actions use movable major-version tags (DECISIONS.md, finding S8).
+- Not run. The workflow has never run on GitHub. This rehearsal ran on this Windows 11 machine only, in
+  PowerShell and Git Bash, with JDK 26.0.1 and not Temurin 25. It does not cover the Ubuntu leg: nothing here ran
+  on Linux, on a case-sensitive file system or on a GitHub runner.

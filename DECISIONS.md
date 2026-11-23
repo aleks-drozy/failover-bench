@@ -1028,3 +1028,30 @@ Size: `.\demo.cmd counts` printed 3589 before this step and 3667 after it (cap 3
 - `.\demo.cmd counts`: `Java lines (non-blank, non-comment, src/main plus src/test): 3667 in 69 files (cap 3700)`.
 - The spec's grep checks for criteria 18 to 23 were run in Git Bash from a script in `C:\scratch\failover-fix`,
   deleted afterwards so no pattern is stored. Each printed nothing, and `grep -c "<dependency>" pom.xml` printed 1.
+
+## DevOps clean-clone pass (2026-11-23)
+
+Plan step 9, run by a separate agent. The command outputs and figures are in `evidence/timings.txt`, written with
+an editor as UTF-8; this entry records the calls made.
+
+- Fresh `git clone` of commit `867b625` into `C:\scratch\failover-bench-clone`. In Git Bash `bash ./mvnw -B verify`
+  and `bash ./demo.sh` exited 0. The cold-cache build and five `.\mvnw.cmd -B verify` runs in a row were green,
+  each with `Tests run: 212, Failures: 0, Errors: 0, Skipped: 1`. `git ls-files -s` showed 100755 for `mvnw` and
+  `demo.sh`, and `git ls-files --eol` showed `i/lf w/lf` for them, `scenarios` and `rules`, and `w/crlf` for the
+  two `.cmd` files.
+- Nothing broke on the clean clone, so no code, test, script or build file changed in this step.
+- Cold-cache folder: plan step 9 names it `C:\scratch\<slug>-cold-repo`, so `C:\scratch\failover-bench-cold-repo`
+  was used; spec criterion 17 writes `C:\scratch\failover-cold-repo`. Only the folder name differs. "Cold" covers
+  the local repository of plugins and dependencies (193 downloads from Maven Central). The Maven distribution
+  stays in the wrapper's own cache under `~/.m2/wrapper`, which `maven.repo.local` does not move, so it was not
+  downloaded again.
+- The five runs were in the clone with `target/` kept between runs, so compiling was incremental; Surefire ran
+  every test each time.
+- Demo timing protocol (R2-D28): baseline median 5.131 s, demo median 34.088 s, ratio 6.64. PASS by the ratio
+  rule, because the demo median is over 30 seconds and at most 10 times the baseline.
+- Workflow file: byte for byte as at skeleton-green and as spec section 3 describes it. Described as not run, and
+  the rehearsal as not covering the Ubuntu leg.
+- Left for the docs step (plan step 10): the README comment above "## Scenarios" still waits for the demo median
+  beside the baseline median, taken from `evidence/timings.txt` (R2-D28). Step 9 writes the evidence file only.
+- The scratch folders made for this step (the clone, the cold-cache folder, the `Hello.java` folder and a log
+  folder) were deleted at the end of it.
