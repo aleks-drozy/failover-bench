@@ -87,9 +87,9 @@ From `.\demo.cmd counts`. Java lines leave out blank lines and comment lines, an
 
 <!-- counts:start -->
 ```text
-Java lines (non-blank, non-comment, src/main plus src/test): 3416 in 68 files (cap 3700)
+Java lines (non-blank, non-comment, src/main plus src/test): 3589 in 69 files (cap 3700)
 Longest line: 120 characters at src/main/java/bench/Main.java:142 (limit 120)
-Largest class: 167 lines in src/test/java/bench/bond/MiiMonitorTest.java (limit 200)
+Largest class: 172 lines in src/test/java/bench/scenario/ScenarioParserTest.java (limit 200)
 Scenario files (pending/ not counted): 16 with 90 expectations
 ```
 <!-- counts:end -->
@@ -109,6 +109,9 @@ Scenario files (pending/ not counted): 16 with 90 expectations
 ## How the tests were checked
 
 - Each rule has a contrast. [rules/RULES.csv](rules/RULES.csv) names the scenarios for each rule and says what one of them would show if the rule were ignored, usually by pointing at a paired scenario, such as `failback-trap` (up delay 200 ms) against `failback-trap-fixed` (600 ms). `CoverageTest` fails if a rule names no scenario or has no contrast, or if a shipped scenario is named by no rule.
+- Contrasts are also run. Where one edited line of a scenario can stand in for its rule being ignored (every modelled rule except R11, R13 and R14), `RunnerTest` runs the edited file and checks that it gives the link changes and packets lost the contrast states, and that it fails at least one of the scenario's own expectations.
+- Seeded invariants. `SeededInvariantsTest` draws schedules of random carrier, silence and loss changes on three links, with options from small fixed sets, each from its own seed. After each run it checks that one link at most is active at a time, that packets sent equal delivered plus lost, that event times do not go back, and that with monitoring on the active link has no carrier for at most the down delay plus one poll interval. It is not property-based testing: there is no shrinking. On the run made for this README it printed: no violation found in 200 seeded runs (31 of them lost packets to random loss).
+- A later test step compared the link changes, loss runs, packet totals and monitor views in the oracle's working with the code's runs, and logged the result in [DECISIONS.md](DECISIONS.md).
 - The expected outcomes in `scenarios/` were written by a separate agent from the HOWTO and the model choices, in a folder without the code. Its working for each expectation is in [oracle/NOTES.md](oracle/NOTES.md).
 - When the model and an expected outcome disagree, the expectation is not edited to make a test pass. The disagreement and how it was settled go in the disagreement log in [DECISIONS.md](DECISIONS.md).
 - Each of the rules R01 to R17 also has a unit test on hand-built link states, named after the HOWTO option or section it restates.

@@ -2,6 +2,7 @@ package bench.run;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import bench.scenario.ScenarioParser;
 import java.io.IOException;
@@ -12,8 +13,13 @@ import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
-/** The event log format and hash of docs/BUILD_PLAN.md M5, and expectations not met. */
+/**
+ * The event log format and hash of docs/BUILD_PLAN.md M5, expectations not met, and the contrast column of
+ * rules/RULES.csv run as edited scenarios.
+ */
 class RunnerTest {
 
     @TempDir
@@ -64,5 +70,41 @@ class RunnerTest {
                 "false lost at-most 4 | lost 5", "false no-change between 150 200 | 1 changes between 150 200",
                 "true lost at-most 5 | lost 5"), shown);
         assertFalse(result.allMet());
+    }
+
+    /**
+     * Teeth for the contrast column of rules/RULES.csv. For each rule whose "rule ignored" case one edited line of
+     * its scenario can stand in for, the edited run gives the link changes and packets lost the contrast states
+     * (figures from that column and oracle/NOTES.md section 5) and fails at least one of the scenario's own
+     * expectations, so they would catch the rule being ignored. R04 and R06 use 300 for an uncut 250 or 290: either
+     * way the wait ends at the next poll. R07 has the same contrast run as R08. R11, R13 and R14 would need a rule
+     * switched off in the model, and R18 is the hand-written extension, so they are not here.
+     */
+    @ParameterizedTest(name = "{0} {1} with \"{3}\": {4} changes, {5} lost, and its expectations catch it")
+    @CsvSource(delimiter = '|', textBlock = """
+            R01 | clean-failover        | option miimon 100               | option miimon 0                 | 0 | 195
+            R02 | monitoring-off        | option miimon 0                 | option miimon 100               | 1 | 5
+            R03 | downdelay-wait        | option downdelay 200            | option downdelay 0              | 1 | 5
+            R04 | downdelay-rounding    | option downdelay 250            | option downdelay 300            | 1 | 35
+            R05 | failback-always       | option updelay 200              | option updelay 0                | 4 | 5
+            R06 | updelay-rounding      | option updelay 290              | option updelay 300              | 2 | 5
+            R08 | failback-always       | option primary_reselect always  | option primary_reselect failure | 1 | 5
+            R09 | failback-better-equal | option primary_reselect better  | option primary_reselect always  | 2 | 5
+            R10 | failback-failure      | option primary_reselect failure | option primary_reselect always  | 2 | 5
+            R12 | depot-boot            | option primary eth0             | # no primary                    | 0 | 0
+            R15 | failback-trap-fixed   | option updelay 600              | option updelay 200              | 2 | 28
+            R16 | bouncing-link         | option updelay 300              | option updelay 0                | 6 | 15
+            R17 | silent-link           | at 1050 silent cell0 on         | at 1050 carrier-down cell0      | 1 | 5
+            """)
+    void eachContrastRunGivesItsOutcomeAndFailsTheScenarioExpectations(String rule, String name, String line,
+            String edit, int changes, int lost) throws IOException {
+        String text = Files.readString(Path.of("scenarios", name + ".txt"), StandardCharsets.UTF_8);
+        assertTrue(text.contains(line + "\n"), name + " has no line " + line);
+        Path file = dir.resolve(name + ".txt");
+        Files.writeString(file, text.replace(line + "\n", edit + "\n"), StandardCharsets.UTF_8);
+        RunResult result = Runner.run(ScenarioParser.parse(file), 42, Runner::bondingGateway);
+        assertEquals(changes, result.changes().size(), rule + " link changes");
+        assertEquals(lost, result.lost(), rule + " packets lost");
+        assertFalse(result.allMet(), rule + ": the edited run still meets every expectation of " + name);
     }
 }

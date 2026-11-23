@@ -1,0 +1,12 @@
+# Test-only: the last expectation is wrong on purpose, so FlakecheckTest can show FAILING. Not a shipped scenario.
+name wrong-expectation
+story A train leaves the depot and the wired uplink loses its cable.
+duration 2000
+randomness no
+option miimon 100
+probe every 10
+link eth0 speed 1000 duplex full label wired uplink
+link cell0 speed 50 duplex full label cellular modem 1
+at 1050 carrier-down eth0
+expect active cell0 at 1100
+expect lost 6

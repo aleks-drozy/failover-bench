@@ -4,12 +4,18 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import bench.bond.BondConfig;
 import bench.check.FlakeReport;
 import bench.check.FlakeRow;
 import bench.check.FlakeStatus;
+import bench.check.Flakecheck;
+import bench.gateway.BondingGateway;
+import bench.run.Runner;
+import bench.scenario.ScenarioParser;
 import java.io.ByteArrayOutputStream;
 import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
@@ -44,5 +50,34 @@ class FlakecheckTest {
         assertEquals("b FAILING, lost min 0 max 9, " + seeds, lines.get(4));
         assertEquals(List.of("READINESS NOT READY", "b FAILING: why; replay: demo replay b --seed 42"),
                 lines.subList(5, lines.size()));
+    }
+
+    /**
+     * An unstable gateway double, not a planted defect: every second gateway it makes polls every miimon + 1 ms, so
+     * the same seed gives a different event log, which flakecheck must report as FLAKY with exit code 1.
+     */
+    @Test
+    void anUnstableGatewayDoubleGivesFlakyRowsNotReadyAndExitOne() {
+        ByteArrayOutputStream printed = new ByteArrayOutputStream();
+        int[] made = {0};
+        assertEquals(1, Main.flakecheck(new String[] {"flakecheck"}, scenario -> {
+            BondConfig c = scenario.config();
+            int late = made[0]++ % 2;
+            BondConfig unstable = new BondConfig(c.miimonMs() + late, c.updelayMs(), c.downdelayMs(), c.primary(),
+                    c.reselect());
+            return new BondingGateway(unstable, scenario.links());
+        }, new PrintStream(printed, true, StandardCharsets.UTF_8)));
+        String shown = printed.toString(StandardCharsets.UTF_8);
+        String replay = "; replay: demo replay failback-trap --seed 42";
+        assertTrue(shown.contains("\nfailback-trap FLAKY: " + Flakecheck.DETERMINISM_BUG + replay), shown);
+        assertTrue(shown.contains("\nREADINESS NOT READY"), shown);
+    }
+
+    @Test
+    void theTestOnlyWrongExpectationScenarioIsFailing() {
+        Path wrong = Path.of("src", "test", "scenarios", "wrong-expectation.txt");
+        FlakeReport report = Flakecheck.run(List.of(ScenarioParser.parse(wrong)), 3, Runner::bondingGateway);
+        assertEquals(FlakeStatus.FAILING, report.rows().get(0).status());
+        assertFalse(report.ready());
     }
 }

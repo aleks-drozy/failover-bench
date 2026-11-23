@@ -147,6 +147,23 @@ class ScenarioParserTest {
         assertProblem(write("", "base", String.join("\n", lines) + "\n"), line, message);
     }
 
+    /** Happy paths at the edges of each directive, one line of the valid file changed at a time. */
+    @ParameterizedTest(name = "line {0} as \"{1}\" reads as {2}")
+    @CsvSource(delimiter = '|', textBlock = """
+            5  | option miimon 0                              | miimonMs=0
+            12 | option updelay 250                           | updelayMs=250
+            12 | link cell1 speed 10 duplex half carrier down | duplex=HALF, carrierAtStart=false, label=cell1
+            9  | at 0 loss cell0 0                            | TimedInjection[timeMs=0, fileOrder=1
+            12 | at 1000 carrier-up eth0 warmup 300           | CarrierUp[link=eth0, warmupMs=300]
+            12 | expect active none at 0                      | ActiveAt[link=null, timeMs=0]
+            """)
+    void readsEachDirectiveAtItsEdges(int changed, String text, String shown) throws IOException {
+        List<String> lines = new ArrayList<>(BASE);
+        lines.set(changed - 1, text);
+        String scenario = ScenarioParser.parse(write("", "base", String.join("\n", lines) + "\n")).toString();
+        assertTrue(scenario.contains(shown), scenario);
+    }
+
     @Test
     void reportsWholeFileProblemsAtTheLastLineOrLineZeroForAnEmptyFile() throws IOException {
         assertProblem(write("", "empty", ""), 0, "missing directive name");

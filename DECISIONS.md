@@ -261,6 +261,9 @@ reading that changes `ASSUMPTIONS.md` is logged there and in the disagreement lo
 None yet. Each entry will give the scenario, the expectation, the oracle value, the model value, the text relied
 on and which side changed (spec section 8 step 5).
 
+- 2026-11-23, test engineer step (plan step 6): the full comparison with the oracle's files made 143 checks and found
+  0 disagreements, so no side changed. What was compared is under "Test engineer step" at the end of this file.
+
 ## Module plan
 
 ### S3. Modules, and one spec signature changed (2026-11-22)
@@ -757,3 +760,81 @@ before committing (one block reader with no list handling, one sentence splitter
 checks in one test, the README link scan dropped from `FixturePathCaseTest`) to 126 added lines, 3416 in all. That
 is 6 over the M8 budget; with the 240 still to come the projection is 3656, under the 3700 cap, so the stop rule
 does not trigger.
+
+## Test engineer step (2026-11-23)
+
+Plan step 6 and spec sections 11 and 17 item 2, run by an agent that wrote none of the modules. No main code and no
+oracle file was changed. Teeth mechanism for this repo (plan section (d)): a contrast scenario per rule, seeded
+invariants, replay hashes. The replay hashes were already in place (`ReplayDeterminismTest`, `CrossJvmReplayTest`,
+`GoldenHashTest`); this step added the contrast runs and the seeded invariants.
+
+Full comparison against the oracle's expected results. A scratch program outside the repo
+(`C:\scratch\failover-te-check\OracleCompare.java`, run from the repo root with `java -cp target/classes` after a
+green `.\mvnw.cmd -B verify`) printed one line per check and ended `checks 143, disagreements 0`:
+
+- `oracle/NOTES.md` section 3, the 16 shipped scenarios at seed 42 (96 checks): every link change (time, from, to),
+  every loss run (first and last packet, count, reason), packets sent, delivered plus lost, every monitor view change
+  the working names (read from the model notes in the event log), and all expectations met.
+- `tunnel-random-loss`, cut at the checkpoint, taken from commit `914ca1d` into the scratch folder (4 checks): over
+  seeds 0 to 4999 every expectation held for every seed, packets lost ranged from 83 to 152, and the link changes and
+  view changes were the same for every seed, as section 3.17 and section 6 of the notes state.
+- `scenarios/pending/runtime-reselect-change` with R18 not built (4 checks): 3 of 5 expectations met, the 2 not met
+  are `active eth0 at 2550` and `changes 2`, one change at 1100, 5 lost, as section 3.18 states for the model as built.
+  This is the expected state of the hand-written extension, not a disagreement.
+- The contrast column of `rules/RULES.csv` with notes section 5 (39 checks): 13 runs where one edited line of a
+  scenario stands in for the rule being ignored, each compared on its link changes (times included), packets lost, and
+  whether the scenario's own expectations fail. R04 and R06 use 300 for an uncut 250 or 290, which ends the wait at
+  the same poll (notes, gaps item 7). R07 has the same contrast run as R08. R12 removes `option primary`, which gives
+  the first up link in declaration order at the first enslave, the reading in gaps item 7. R17 replaces `silent cell0
+  on` with a carrier loss at the same time. Not compared: R11, R13 and R14, whose "rule ignored" runs need a rule
+  switched off in the model, which this step may not change; R18's contrast is the as-built run above.
+
+Tests added (each passed; `.\mvnw.cmd -B "-Dtest=SeededInvariantsTest,RunnerTest,FlakecheckTest,ScenarioParserTest,FixturePathCaseTest" test`:
+BUILD SUCCESS, `Tests run: 51, Failures: 0, Errors: 0, Skipped: 0`):
+
+- `SeededInvariantsTest` (new, `bench.run`): 200 schedules, seeds 1 to 200, each from its own `java.util.Random`: options
+  from small fixed sets (`miimon` 0, 50 or 100; each delay 0, 90, 200 or 250; no primary, `eth0` or `cell1`; any
+  policy), three links each with carrier at start three times in four, and 5 to 24 injections at random times over
+  10,000 ms (carrier down, carrier up with or without a 300 ms warm-up, silence on or off, and in about half the runs
+  loss of 0, 25 or 50 percent). After each run it checks the four invariants of spec section 11: one active link at a
+  time (every reported change starts from the link the first choice or the previous change left active), sent equals
+  delivered plus lost, event-log times do not go back, and with `miimon` above 0 the active link has no carrier for at
+  most effective `downdelay` plus `miimon` milliseconds in a row, counted per millisecond against the carrier the
+  schedule sets. The first choice is read from a fresh gateway started on its own clock, as `TimelinePrinter` does.
+  Output of that run: `SeededInvariantsTest: no violation found in 200 seeded runs (31 of them lost packets to random
+  loss)`. Every run is seeded (its schedule comes from its seed), so none is left out of the count (ground rule 24);
+  the 31 are the runs with at least one `RANDOM_LOSS` packet. Random loss was kept although criterion 10's random-loss
+  part is cut, because it costs one case of the injection switch. Teeth checked by hand: with the limit lowered to the
+  effective `downdelay` alone the test failed (`seed 1: cell0 has had no carrier for over 50 ms at 3434`), and with a
+  wrong first active link it failed at seed 1; the file was restored from a copy in the scratch folder and compared
+  with `cmp`.
+- `RunnerTest`: the 13 contrast runs above as a parameterized table (figures from the contrast column and notes section
+  5), each asserting link changes, packets lost and that the edited run fails one of the scenario's own expectations.
+  It sits in `RunnerTest`, which already had the temporary folder and file imports, to save counted lines.
+- `FlakecheckTest`: the unstable gateway double, a `Function<Scenario, Gateway>` passed to `Main.flakecheck` whose
+  every second `BondingGateway` polls every `miimon` + 1 ms, so the same seed gives a different event log; it gives
+  `failback-trap FLAKY` with the determinism-bug reason and replay command, `READINESS NOT READY` and exit code 1. A
+  delegating `Gateway` class that dropped the packet at t=0 was written first and replaced, because its four
+  forwarding methods cost about 30 counted lines against this step's budget. It is a test double standing in for an
+  unstable system under test, not a planted defect. Also the test-only `src/test/scenarios/wrong-expectation.txt`
+  (labelled test-only on line 1; its `expect lost 6` is wrong on purpose, the run loses 5), which flakecheck reports
+  as FAILING and not ready.
+- `ScenarioParserTest`: a table of 6 valid one-line changes at the edges of the directives (`miimon` 0, an `updelay`
+  stored as written, a half-duplex link with carrier down and no label, a `loss` of 0 at t=0, a warm-up at the
+  duration, `expect active none at 0`), each checked against the parsed scenario. With the two existing valid tests
+  that makes 8 valid cases; the malformed table already had 19 rows, so no malformed files were added to
+  `src/test/scenarios/` (the table writes its files to a temporary folder).
+- `FixturePathCaseTest`: the new test-only file's path is checked for letter case.
+- `README.md`: the seeded wording with the figures from the run above, a line on the contrast runs and one on this
+  comparison, and the new `counts` block.
+
+Size: `.\demo.cmd counts` printed `Java lines (non-blank, non-comment, src/main plus src/test): 3589 in 69 files (cap
+3700)`, 173 added against this step's budget of 140. The first green candidate counted 3634 (218 added) and was made
+leaner before committing (the delegating double replaced, the contrast table moved into `RunnerTest`, the valid parser
+rows cut from 10 to the 6 the minimum needs). That is 33 over the budget; with the review fixes' 100 still to come the
+projection is 3689, under the 3700 cap, so the stop rule does not trigger, but the fixers have 11 lines of slack.
+
+Runs: `.\mvnw.cmd -B verify`: BUILD SUCCESS, `Tests run: 205, Failures: 0, Errors: 0, Skipped: 1`, Maven's total time
+01:04 min. `RunnerTest` ran 16, `ScenarioParserTest` 28, `FlakecheckTest` 4, `SeededInvariantsTest` 1. The grep
+checks of spec criteria 18 to 23 were run in Git Bash from a script in `C:\scratch\failover-te-check`, deleted
+afterwards so no pattern is stored; each printed nothing.
