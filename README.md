@@ -51,7 +51,10 @@ Also: `.\demo.cmd run <name> [--seed N]` prints one run's event log and whether 
 
 Demo needs JDK 22 or newer. The build compiles at release level 21. The demo runs on the JDK source launcher, with no Maven and no network. The build uses the Maven Wrapper 3.3.4 running Maven 3.9.16, which downloads from Maven Central on its first run.
 
-<!-- Times: added from evidence/timings.txt once the clean-clone step writes it, the demo median beside the java Hello.java baseline median. -->
+Measured times, from [evidence/timings.txt](evidence/timings.txt): a fresh clone on 2026-11-23, Windows 11 with JDK 26.0.1, timed with `Measure-Command` in PowerShell.
+
+- `.\demo.cmd`: median 34.088 s over three runs. For scale, a one-line `java Hello.java` on the same machine, timed three times just before, had a median of 5.131 s.
+- `.\mvnw.cmd -B verify`: from 74.4 s to 88.4 s over five runs in a row with a warm Maven cache and `target/` kept, and 82.9 s with an empty local repository, so every plugin and dependency came from Maven Central.
 
 ## Scenarios
 
@@ -87,7 +90,7 @@ From `.\demo.cmd counts`. Java lines leave out blank lines and comment lines, an
 
 <!-- counts:start -->
 ```text
-Java lines (non-blank, non-comment, src/main plus src/test): 3667 in 69 files (cap 3700)
+Java lines (non-blank, non-comment, src/main plus src/test): 3680 in 69 files (cap 3700)
 Longest line: 120 characters at src/main/java/bench/report/TimelinePrinter.java:47 (limit 120)
 Largest class: 177 lines in src/test/java/bench/scenario/ScenarioParserTest.java (limit 200)
 Scenario files (pending/ not counted): 16 with 90 expectations

@@ -1055,3 +1055,35 @@ an editor as UTF-8; this entry records the calls made.
   beside the baseline median, taken from `evidence/timings.txt` (R2-D28). Step 9 writes the evidence file only.
 - The scratch folders made for this step (the clone, the cold-cache folder, the `Hello.java` folder and a log
   folder) were deleted at the end of it.
+
+## Docs step, README part (2026-11-23)
+
+Plan step 10, the README part, written from the finished code at commit `9855543` and spec section 12. The cheat
+sheet is not in this repo (R2-D7); spec section 17 item 8 makes it a separate step by a fresh agent, which the
+orchestrator runs.
+
+- "How to run" now shows the measured times in place of the HTML comment that M8 and the DevOps step left: the demo
+  median beside the `java Hello.java` baseline median (R2-D28), and the warm-cache and empty-repository times of
+  `.\mvnw.cmd -B verify`. Every time is copied from `evidence/timings.txt`, which the DevOps step wrote from its own
+  runs in a clone of this repo. None comes from the plan or the spec.
+- New check in `ReadmeBlocksTest`: every time written as digits, a point, digits and " s" in the README must appear
+  in `evidence/timings.txt`, and there must be at least two. Checked by hand: with the demo median changed in its
+  last digit, `.\mvnw.cmd -B -Dtest=ReadmeBlocksTest test` failed with the changed figure in its message. The README
+  was restored from a copy in `C:\scratch\failover-docs` and its hash compared equal.
+- The rest of the README was read against the finished code and left as it is: the order follows spec section 12;
+  `flakecheck` runs each scenario `Flakecheck.DEFAULT_RUNS` (3) times with `Runner.DEFAULT_SEED` (42); no shipped
+  scenario sets `probe every`, so every one probes every 10 ms (`SCENARIO_FORMAT.md` default); the `sample
+  headline`, `sample table` and `SeededInvariantsTest` figures are held by their drift tests.
+- Role line kept word for word as R2-D38 gives it, with the HTML comment above it marking it a draft for Alex to
+  confirm before any push.
+- Size: 13 counted lines added. `.\demo.cmd counts` printed `3680 in 69 files (cap 3700)`, pasted into the README
+  counts block. 20 counted lines are left under the cap.
+
+Runs:
+
+- `.\mvnw.cmd -B verify`: BUILD SUCCESS, `Tests run: 213, Failures: 0, Errors: 0, Skipped: 1`, Maven's total time
+  01:08 min, before the last wording edit to the times paragraph. After it, the final run: BUILD SUCCESS,
+  `Tests run: 213, Failures: 0, Errors: 0, Skipped: 1`, Maven's total time 53.864 s.
+- The spec's grep checks for criteria 18 to 23 were run in Git Bash from a script in `C:\scratch\failover-docs`,
+  deleted afterwards so no pattern is stored. Each printed nothing, and `grep -c "<dependency>" pom.xml` printed 1.
+  A search of `README.md` for bytes outside ASCII printed nothing.

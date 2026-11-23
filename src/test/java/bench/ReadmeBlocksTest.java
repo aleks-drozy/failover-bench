@@ -10,11 +10,16 @@ import java.io.IOException;
 import java.io.PrintStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
-/** Each README block between its markers equals the output of its command (criterion 12, ground rule 7). */
+/**
+ * Each README block between its markers equals the output of its command (criterion 12, ground rule 7), and each
+ * time the README shows is a figure in evidence/timings.txt.
+ */
 class ReadmeBlocksTest {
 
     @ParameterizedTest
@@ -24,6 +29,18 @@ class ReadmeBlocksTest {
         assertEquals(0, Main.run(command.split(" "), new PrintStream(printed, true, UTF_8)));
         String block = block(Files.readString(Path.of("README.md"), UTF_8), command.replace(' ', ':'));
         assertEquals(normalised(printed.toString(UTF_8)), normalised(block), "README block " + command);
+    }
+
+    @Test
+    void everyTimeInTheReadmeIsAFigureFromTheTimingsEvidence() throws IOException {
+        String timings = Files.readString(Path.of("evidence", "timings.txt"), UTF_8);
+        Matcher time = Pattern.compile("\\b\\d+\\.\\d+ s\\b").matcher(Files.readString(Path.of("README.md"), UTF_8));
+        int found = 0;
+        while (time.find()) {
+            assertTrue(timings.contains(time.group()), "README time not in evidence/timings.txt: " + time.group());
+            found++;
+        }
+        assertTrue(found >= 2, "the README shows the demo median beside the baseline median");
     }
 
     @Test
