@@ -1,0 +1,164 @@
+failover-bench: acceptance check against build spec section 9
+
+Run on 2026-11-23 by the AI agent that ran the acceptance step (round 2 plan section (d) step 11). Written with an
+editor as UTF-8, not by shell redirection. Every figure below was printed by a command run in this step, except the
+demo timing protocol figures under criterion 2, which are taken from evidence/timings.txt as the plan says for
+this step.
+
+Commit checked: 688251ad5c13af66fb8cb27e2a00d59fe63cd90f, the commit before this file was added.
+Machine: Windows 11 Home 10.0.26200, JDK 26.0.1, PowerShell and Git Bash.
+Where: criteria 15 to 17 ran in a fresh git clone in a scratch folder under C:\scratch, deleted afterwards. The
+other criteria ran in the repo root. The grep checks of criteria 18 to 21 were typed from the spec into Git Bash;
+their patterns are not stored in this file or anywhere in the repo.
+
+Result: every criterion up to the stop line PASS, no FAIL. Criterion 7 passes on its CoverageTest part; its
+coverage command part is CUT (spec section 16 cut order item 3, recorded in DECISIONS.md under "Cut order applied
+at the checkpoint", and named in spec section 9 as tied to the cut order).
+
+1  PASS
+   .\mvnw.cmd -B verify: exit 0, BUILD SUCCESS.
+   Tests run: 213, Failures: 0, Errors: 0, Skipped: 1
+   The one skipped test is bench.run.RuntimeReselectChangeTest, the @Disabled slot for the hand-written R18 rule.
+
+2  PASS
+   .\demo.cmd, rerun once: exit 0. First line:
+   FAILOVER BENCH | a model of the documented Linux bonding active-backup rules, not tested against a Linux kernel | virtual time, nothing leaves this machine
+   Last line: READINESS READY. demo.cmd runs tools\JavaCheck.java and then src\main\java\bench\Main.java on the
+   JDK source launcher, with no Maven. A search of src/main and tools for java.net, socket, HTTP client, URL and
+   process-start code found nothing.
+   Timing, taken from evidence/timings.txt (DevOps step, clone of commit 867b625; git diff 867b625 688251a
+   changes no file under src/main): baseline median 5.131 s, demo median 34.088 s, ratio 6.64. PASS by the
+   ratio rule: the median is over 30 seconds, the ratio is at most 10, and the median is under 120 seconds.
+   This step's single rerun took 8.3 s by Measure-Command (one run, not a median, not part of the protocol).
+
+3  PASS
+   .\demo.cmd replay failback-trap --seed 42, run twice: exit 0 both times, and both printed
+   sha256 cafd24d02feab2e5ab4295ced466a4415c4d7f06ac962a610c263c9aa41668b4
+   .\mvnw.cmd -B -Dtest=ReplayDeterminismTest test: exit 0, Tests run: 2, Failures: 0, Errors: 0, Skipped: 0.
+   It runs every shipped scenario, and the test-only random-loss file, twice with seed 42.
+
+4  PASS
+   .\mvnw.cmd -B -Dtest=CrossJvmReplayTest test: exit 0, Tests run: 1, Failures: 0, Errors: 0, Skipped: 0.
+   Read in the source: ProcessBuilder starting bench.Main replay failback-trap --seed 42 from target/classes, the
+   java path from ProcessHandle.current().info().command(), waitFor(180, TimeUnit.SECONDS), a plain failure
+   message on timeout, and destroyForcibly in a finally block.
+
+5  PASS
+   .\mvnw.cmd -B -Dtest=GoldenHashTest test: exit 0, Tests run: 2, Failures: 0, Errors: 0, Skipped: 0.
+   The pinned failback-trap seed 42 literal equals the replay hash under criterion 3. git log shows the literal
+   changed once, in commit 867b625, and DECISIONS.md has the lines for that change ("Golden hash change
+   (criterion 5)").
+
+6  PASS
+   .\demo.cmd flakecheck: exit 0, 16 scenario rows, each STABLE, last line READINESS READY.
+   .\mvnw.cmd -B -Dtest=FlakecheckTest test: exit 0, Tests run: 4, Failures: 0, Errors: 0, Skipped: 0.
+   Read in the source: the test-only unstable Gateway double gives failback-trap FLAKY, READINESS NOT READY and
+   exit code 1, and src/test/scenarios/wrong-expectation.txt gives FAILING.
+
+7  PASS for the CoverageTest part; the coverage command part is CUT
+   .\demo.cmd coverage: exit 2 with the usage line, because the command was not built (cut order item 3).
+   .\mvnw.cmd -B -Dtest=CoverageTest test: exit 0, Tests run: 2, Failures: 0, Errors: 0, Skipped: 0.
+   Read in the source: it fails on a rule row with no scenario or no contrast, on a named scenario file that does
+   not exist, and on a shipped scenario that no rule names. R18 must name a file in scenarios/pending/ and have
+   status PENDING_HAND_WRITTEN.
+
+8  PASS
+   .\mvnw.cmd -B -Dtest=ScenarioFactoryTest test: exit 0, Tests run: 90, Failures: 0, Errors: 0, Skipped: 0.
+   .\demo.cmd counts: Scenario files (pending/ not counted): 16 with 90 expectations
+   90 dynamic tests, 90 expectations.
+
+9  PASS
+   .\mvnw.cmd -B -Dtest=ScenarioParserTest test: exit 0, Tests run: 30, Failures: 0, Errors: 0, Skipped: 0.
+   Read in the source: 21 malformed rows in the parameterised table and 4 whole-file malformed cases, each
+   asserting the file, the line number and the message; 6 valid edge rows and 2 more valid-file tests.
+
+10 PASS
+   .\mvnw.cmd -B -Dtest=SeededInvariantsTest test: exit 0, Tests run: 1, Failures: 0, Errors: 0, Skipped: 0.
+   It printed: SeededInvariantsTest: no violation found in 200 seeded runs (71 of them set a loss rate above 0
+   on a link, and 31 lost packets to random loss)
+   The random-loss part was tied to cut order item 1 but is present.
+
+11 PASS
+   .\mvnw.cmd -B -Dtest=DeterminismRulesTest test: exit 0, Tests run: 3, Failures: 0, Errors: 0, Skipped: 0.
+
+12 PASS
+   .\demo.cmd counts, .\demo.cmd sample headline and .\demo.cmd sample table: exit 0 each. The README blocks
+   between the headline, table and counts markers equal the command output line for line (diff printed nothing
+   once carriage returns and the code fence lines were taken out).
+   .\mvnw.cmd -B -Dtest=ReadmeBlocksTest test: exit 0, Tests run: 5, Failures: 0, Errors: 0, Skipped: 0.
+   .\mvnw.cmd -B -Dtest=ReadmeFirstScreenTest test: exit 0, Tests run: 2, Failures: 0, Errors: 0, Skipped: 0.
+
+13 PASS
+   .\mvnw.cmd -B "-Dtest=Ascii*Test" test: exit 0, AsciiOutputTest 4 and AsciiSourceTest 1, Tests run: 5,
+   Failures: 0, Errors: 0, Skipped: 0.
+   .\mvnw.cmd -B -Dtest=FixturePathCaseTest test: exit 0, Tests run: 2, Failures: 0, Errors: 0, Skipped: 0.
+
+14 PASS
+   .\mvnw.cmd -B -Dtest=StructureTest test: exit 0, Tests run: 3, Failures: 0, Errors: 0, Skipped: 0.
+   .\demo.cmd counts printed:
+   Java lines (non-blank, non-comment, src/main plus src/test): 3680 in 69 files (cap 3700)
+   Longest line: 120 characters at src/main/java/bench/report/TimelinePrinter.java:47 (limit 120)
+   Largest class: 177 lines in src/test/java/bench/scenario/ScenarioParserTest.java (limit 200)
+
+15 PASS
+   Fresh git clone of the repo into C:\scratch\failover-acceptance\clone. In Git Bash:
+   bash ./mvnw -B verify: exit 0, BUILD SUCCESS, Tests run: 213, Failures: 0, Errors: 0, Skipped: 1,
+   Maven total time 01:16 min.
+   bash ./demo.sh: exit 0, first line the header under criterion 2, last line READINESS READY, 0 lines holding
+   bytes outside ASCII.
+
+16 PASS (same result in the clone and in the repo)
+   git ls-files -s mvnw demo.sh: 100755 for both.
+   git ls-files --eol mvnw demo.sh scenarios rules: 20 files, every one i/lf and w/lf.
+   git ls-files --eol demo.cmd mvnw.cmd: i/lf and w/crlf for both.
+
+17 PASS
+   In the clone, PowerShell, five .\mvnw.cmd -B verify runs in a row, each exit 0, BUILD SUCCESS,
+   Tests run: 213, Failures: 0, Errors: 0, Skipped: 1.
+   Measure-Command: 72.9 s, 73.6 s, 75.3 s, 73.3 s, 74.5 s. Maven total time: 51.361 s, 51.412 s, 51.933 s,
+   51.751 s, 52.142 s.
+   Cold cache: .\mvnw.cmd -B "-Dmaven.repo.local=C:\scratch\failover-cold-repo" verify, the folder made just
+   before with 0 items: exit 0, BUILD SUCCESS, Tests run: 213, Failures: 0, Errors: 0, Skipped: 1, Maven total
+   time 02:28 min, Measure-Command 169.8 s, 193 "Downloaded from" lines, every one from
+   https://repo.maven.apache.org, 523 files in the folder afterwards. The folder was deleted afterwards.
+   evidence/timings.txt holds the DevOps step's cold-cache time (its section 4), the five run times (section 5)
+   and the demo timing protocol figures (section 6: free memory, three baseline runs, three demo runs, both
+   medians, PASS). Those runs were on commit 867b625; one README test was added after them, so its test total
+   is one lower than this step's.
+
+18 PASS
+   The spec's dash grep, run in Git Bash in the repo root: printed nothing (exit 1). The same pattern listed two
+   probe files in a scratch folder, so it does match what it looks for.
+
+19 PASS
+   The spec's company-name grep over the tree: printed nothing (exit 1).
+   The same names searched in git log --format=%B: printed nothing (exit 1).
+   The spec's wording grep, every file except DECISIONS.md: printed nothing (exit 1).
+
+20 PASS
+   The spec's grep for the excluded bonding-mode word, every file except DECISIONS.md: printed nothing (exit 1).
+
+21 PASS
+   The spec's banned-word grep over README.md, ASSUMPTIONS.md, SCENARIO_FORMAT.md, rules, scenarios, oracle and
+   evidence, with its second filter: printed nothing (exit 1).
+
+22 PASS
+   The spec's git ls-files command for script, package and cheat sheet files: printed nothing.
+   grep -c "<dependency>" pom.xml: 1
+
+23 PASS
+   The spec's reflection grep over src: printed nothing (exit 1).
+
+24 PASS
+   java tools\JavaCheck.java: exit 0, no output.
+   LICENSE, DECISIONS.md, ASSUMPTIONS.md, SCENARIO_FORMAT.md and .github/workflows/ci.yml exist.
+   DECISIONS.md holds the line count at the checkpoint ("Size checkpoint after M5"), the oracle step record
+   (folder commands, files given, listings before and after with sizes and sha256, copy-back commands, commit
+   914ca1d) and the disagreement log.
+
+25 PASS
+   The cheat sheet exists in the vault, outside this repo, at the path spec section 13 names. It has the vault
+   frontmatter (project, type, status, updated), an H1 and a Last updated line, and a heading for each of the
+   nine items in spec section 13.
+
+Not covered by any criterion here: the workflow file has never run, and nothing in this step ran on Linux.
