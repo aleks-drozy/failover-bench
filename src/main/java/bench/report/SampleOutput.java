@@ -1,8 +1,8 @@
 package bench.report;
 
 import bench.check.FlakeReport;
+import bench.check.FlakeRow;
 import bench.check.FlakeStatus;
-import bench.check.Flakecheck;
 import bench.run.RunResult;
 import bench.run.Runner;
 import bench.scenario.Scenario;
@@ -29,12 +29,12 @@ public final class SampleOutput {
     public static String headline() {
         Scenario trap = ScenarioParser.parse(SCENARIOS.resolve("failback-trap.txt"));
         Scenario fixed = ScenarioParser.parse(SCENARIOS.resolve("failback-trap-fixed.txt"));
-        RunResult trapRun = Runner.run(trap, Flakecheck.SEED, Runner::bondingGateway);
-        RunResult fixedRun = Runner.run(fixed, Flakecheck.SEED, Runner::bondingGateway);
+        RunResult trapRun = Runner.run(trap, Runner.DEFAULT_SEED, Runner::bondingGateway);
+        RunResult fixedRun = Runner.run(fixed, Runner.DEFAULT_SEED, Runner::bondingGateway);
         String contrast = String.format(Locale.ROOT, "  lost to the trap: %d with up delay %d ms, %d with up delay %d"
                 + " ms   (whole run: %d and %d)\n", notPassing(trapRun), trap.config().updelayMs(),
                 notPassing(fixedRun), fixed.config().updelayMs(), trapRun.lost(), fixedRun.lost());
-        String replay = "replay: demo replay failback-trap --seed " + Flakecheck.SEED + "   (log sha256 "
+        String replay = "replay: demo replay failback-trap --seed " + Runner.DEFAULT_SEED + "   (log sha256 "
                 + trapRun.sha256().substring(0, 16) + ")   (.\\demo.cmd on Windows, ./demo.sh elsewhere)\n";
         return TimelinePrinter.plain(trap, trapRun) + contrast + replay;
     }
@@ -43,17 +43,20 @@ public final class SampleOutput {
     public static String table() {
         List<RunResult> results = new ArrayList<>();
         for (Scenario scenario : ScenarioLoader.load(SCENARIOS)) {
-            results.add(Runner.run(scenario, Flakecheck.SEED, Runner::bondingGateway));
+            results.add(Runner.run(scenario, Runner.DEFAULT_SEED, Runner::bondingGateway));
         }
         return ScenarioTable.format(results);
     }
 
     /** The whole demo, parts 1 to 6, with the flakecheck summary and readiness taken from the given report. */
     public static String demo(FlakeReport report) {
-        long identical = report.rows().stream().filter(row -> row.status() != FlakeStatus.FLAKY).count();
+        int identical = 0;
+        for (FlakeRow row : report.rows()) {
+            identical += row.status() == FlakeStatus.FLAKY ? 0 : 1;
+        }
         StringBuilder sb = new StringBuilder(HEADER + "\n" + headline() + table());
         sb.append(String.format(Locale.ROOT, "flakecheck: %d same-seed runs per scenario (seed %d), %d of %d"
-                + " scenarios gave the same event log in every run\n", report.sameSeedRuns(), Flakecheck.SEED,
+                + " scenarios gave the same event log in every run\n", report.sameSeedRuns(), Runner.DEFAULT_SEED,
                 identical, report.rows().size()));
         sb.append("  this guards the harness's own determinism; it does not detect real-world flakiness\n");
         for (String line : report.readiness()) {

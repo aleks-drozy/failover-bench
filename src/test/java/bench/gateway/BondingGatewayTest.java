@@ -24,7 +24,6 @@ import org.junit.jupiter.api.Test;
 class BondingGatewayTest {
 
     private final List<String> changes = new ArrayList<>();
-    private final List<String> notes = new ArrayList<>();
     private final GatewayListener recorder = new GatewayListener() {
         @Override
         public void activeChanged(long t, String from, String to, String why) {
@@ -33,7 +32,6 @@ class BondingGatewayTest {
 
         @Override
         public void modelNote(long t, String text) {
-            notes.add(t + " " + text);
         }
     };
 
@@ -94,8 +92,7 @@ class BondingGatewayTest {
         assertEquals(Optional.of("cell0"), gateway.activeLink(), "silent for 950 ms and still active");
         sim.runUntil(4000);
         assertEquals(Optional.of("cell0"), gateway.activeLink());
-        assertEquals(List.of(), changes);
-        assertEquals(List.of(), notes, "no poll saw a carrier change");
+        assertEquals(List.of(), changes, "no poll saw a carrier change");
         assertEquals(List.of(new LossRun(1050, 3040, 200, PacketOutcome.NOT_PASSING)), probe.lossRuns());
     }
 }

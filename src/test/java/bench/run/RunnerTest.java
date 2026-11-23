@@ -40,11 +40,11 @@ class RunnerTest {
     @Test
     void theLogHasOneLinePerEventInRunOrderThenTheSummary() {
         RunResult trap = shipped("failback-trap");
-        List<String> firstLines = List.of("1050 inject carrier-down eth0", "1050 lost CARRIER_DOWN",
-                "1060 lost CARRIER_DOWN", "1070 lost CARRIER_DOWN", "1080 lost CARRIER_DOWN", "1090 lost CARRIER_DOWN",
-                "1100 note eth0 DOWN: carrier gone", "1100 active eth0 cell0 active link disabled",
-                "2030 inject carrier-up eth0 warmup 500");
-        assertEquals(firstLines, trap.eventLog().subList(0, 9));
+        List<String> firstLines = List.of("0 start active eth0", "1050 inject carrier-down eth0",
+                "1050 lost CARRIER_DOWN", "1060 lost CARRIER_DOWN", "1070 lost CARRIER_DOWN", "1080 lost CARRIER_DOWN",
+                "1090 lost CARRIER_DOWN", "1100 note eth0 DOWN: carrier gone",
+                "1100 active eth0 cell0 active link disabled", "2030 inject carrier-up eth0 warmup 500");
+        assertEquals(firstLines, trap.eventLog().subList(0, 10));
         assertEquals("end sent 350 delivered 322 lost 28 changes 2", trap.eventLog().get(trap.eventLog().size() - 1));
         assertEquals(List.of(new ChangeEvent(1100, "eth0", "cell0", "active link disabled"),
                 new ChangeEvent(2300, "cell0", "eth0", "primary enabled, primary_reselect always")), trap.changes());

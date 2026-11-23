@@ -117,7 +117,10 @@ class ScenarioParserTest {
         assertEquals(List.of(new Expectation.LostExactly(0)), s.expectations());
     }
 
-    /** The first nine rows are the problems listed in build spec section 5.3; the rest cover the format's table. */
+    /**
+     * The first nine rows are the problems listed in build spec section 5.3; the rest cover the format's table. The
+     * printable ASCII row holds a real tab character, from the text block's escape.
+     */
     @ParameterizedTest(name = "line {0} as \"{1}\": line {2}, {3}")
     @CsvSource(delimiter = '|', textBlock = """
             12 | wait 100                           | 12 | unknown directive wait
@@ -139,6 +142,8 @@ class ScenarioParserTest {
             9  | at 200 loss cell0 101              | 9  | loss percent must be 0 to 100
             12 | expect no-change between 500 500   | 12 | no-change between needs the first time before the second
             9  | at 200 silent cell0 on             | 4  | randomness yes needs a loss line
+            6  | link eth0\tspeed 1000 duplex full   | 6  | only printable ASCII characters are allowed
+            3  | duration 100001                    | 3  | duration must be at most 100000
             """)
     void reportsEachProblemWithFileLineAndMessage(int changed, String text, int line, String message)
             throws IOException {
@@ -153,7 +158,7 @@ class ScenarioParserTest {
             5  | option miimon 0                              | miimonMs=0
             12 | option updelay 250                           | updelayMs=250
             12 | link cell1 speed 10 duplex half carrier down | duplex=HALF, carrierAtStart=false, label=cell1
-            9  | at 0 loss cell0 0                            | TimedInjection[timeMs=0, fileOrder=1
+            9  | at 0 loss cell0 0                            | =0, fileOrder=1, injection=Loss[link=cell0, percent=0.0]
             12 | at 1000 carrier-up eth0 warmup 300           | CarrierUp[link=eth0, warmupMs=300]
             12 | expect active none at 0                      | ActiveAt[link=null, timeMs=0]
             """)
@@ -167,6 +172,9 @@ class ScenarioParserTest {
     @Test
     void reportsWholeFileProblemsAtTheLastLineOrLineZeroForAnEmptyFile() throws IOException {
         assertProblem(write("", "empty", ""), 0, "missing directive name");
+        Path latin1 = dir.resolve("latin1.txt");
+        Files.write(latin1, new byte[] {'n', 'a', 'm', 'e', ' ', (byte) 0xE9, '\n'});
+        assertProblem(latin1, 0, "cannot read the file as UTF-8 text");
         assertProblem(write("", "base", String.join("\n", BASE.subList(0, 9)) + "\n"), 9,
                 "missing directive expect");
         assertProblem(write("", "base", String.join("\n", BASE.subList(0, 6)) + "\nexpect changes 0\n"), 7,

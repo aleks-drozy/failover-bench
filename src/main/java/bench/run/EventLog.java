@@ -12,8 +12,9 @@ import java.util.Locale;
 
 /**
  * The event log of one run, kept in memory, one line per event in the order the events run (docs/BUILD_PLAN.md,
- * M5): injections, model notes, active link changes, lost packets, then one summary line. Fields are joined by
- * single spaces and times are whole milliseconds. It listens to the gateway for notes and changes.
+ * M5): the first choice of active link at t=0, injections, model notes, active link changes, lost packets, then one
+ * summary line. Fields are joined by single spaces and times are whole milliseconds. It listens to the gateway for
+ * notes and changes.
  */
 public final class EventLog implements GatewayListener {
 
@@ -43,6 +44,16 @@ public final class EventLog implements GatewayListener {
         };
     }
 
+    /** The link in use, or "none", as the log and the expectation texts write it. */
+    static String orNone(String link) {
+        return link == null ? "none" : link;
+    }
+
+    /** The gateway's first choice at t=0 (ASSUMPTIONS 8), so the hash covers it even in a run with no change. */
+    void start(long t, String active) {
+        lines.add(t + " start active " + orNone(active));
+    }
+
     void inject(long t, Injection injection) {
         lines.add(t + " inject " + words(injection));
     }
@@ -63,7 +74,7 @@ public final class EventLog implements GatewayListener {
     @Override
     public void activeChanged(long t, String from, String to, String why) {
         changes.add(new ChangeEvent(t, from, to, why));
-        lines.add(t + " active " + ExpectationResult.orNone(from) + " " + ExpectationResult.orNone(to) + " " + why);
+        lines.add(t + " active " + orNone(from) + " " + orNone(to) + " " + why);
     }
 
     List<String> lines() {
@@ -74,11 +85,8 @@ public final class EventLog implements GatewayListener {
         return List.copyOf(changes);
     }
 
-    /** Scenario files hold whole percents, so 30.0 is logged as 30, as it was written. */
+    /** The parser stores whole percents only, so 30.0 is logged as 30, as it was written. */
     private static String percent(double value) {
-        if (value == Math.rint(value)) {
-            return Long.toString((long) value);
-        }
-        return Double.toString(value);
+        return Long.toString(Math.round(value));
     }
 }

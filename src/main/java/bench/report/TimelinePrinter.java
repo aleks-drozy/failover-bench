@@ -1,16 +1,12 @@
 package bench.report;
 
-import bench.gateway.Gateway;
 import bench.gateway.Injection;
 import bench.link.LinkSpec;
 import bench.run.ChangeEvent;
-import bench.run.EventLog;
 import bench.run.RunResult;
-import bench.run.Runner;
 import bench.scenario.Scenario;
 import bench.scenario.TimedInjection;
 import bench.sim.Phase;
-import bench.sim.Simulation;
 import bench.traffic.LossRun;
 import bench.traffic.PacketOutcome;
 import java.util.ArrayList;
@@ -33,7 +29,7 @@ public final class TimelinePrinter {
 
     /** The story line, a column header, then one line per injection, link change and loss run, in time order. */
     public static String plain(Scenario scenario, RunResult result) {
-        String first = firstActive(scenario, result);
+        String first = result.firstActive();
         List<Row> rows = new ArrayList<>();
         for (TimedInjection timed : scenario.injections()) {
             String what = injected(scenario, timed.timeMs(), timed.injection());
@@ -62,16 +58,6 @@ public final class TimelinePrinter {
             sb.append(line(row.time(), row.what(), active == null ? "none" : active));
         }
         return sb.toString();
-    }
-
-    /** The link in use before the first change: that change's "from", else the bonding model's first choice. */
-    private static String firstActive(Scenario scenario, RunResult result) {
-        if (!result.changes().isEmpty()) {
-            return result.changes().get(0).from();
-        }
-        Gateway gateway = Runner.bondingGateway(scenario);
-        gateway.start(new Simulation(result.seed()), new EventLog());
-        return gateway.activeLink().orElse(null);
     }
 
     private static String injected(Scenario scenario, long timeMs, Injection injection) {

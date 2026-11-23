@@ -95,6 +95,21 @@ class TrafficProbeTest {
         assertEquals(11, probe.lost());
     }
 
+    /**
+     * Regression: a loss run stops at a change of the active link even when the reason stays the same. cell1 loses
+     * carrier at 250, but its view is still UP at the 300 poll that disables cell0 (ASSUMPTIONS 13).
+     */
+    @Test
+    void aLossRunEndsWhenTheActiveLinkChanges() {
+        TrafficProbe probe = start(600, link("cell0", true), link("cell1", true));
+        at(50, new Injection.CarrierDown("cell0"));
+        at(250, new Injection.CarrierDown("cell1"));
+        sim.runUntil(600);
+        assertEquals(List.of(new LossRun(50, 290, 25, PacketOutcome.CARRIER_DOWN),
+                new LossRun(300, 490, 20, PacketOutcome.CARRIER_DOWN),
+                new LossRun(500, 590, 10, PacketOutcome.NO_ACTIVE_LINK)), probe.lossRuns());
+    }
+
     @Test
     void randomLossDrawsOncePerPassingPacketInPacketOrder() {
         TrafficProbe probe = start(200, link("cell0", true));

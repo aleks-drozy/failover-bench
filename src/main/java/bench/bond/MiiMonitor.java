@@ -62,7 +62,7 @@ public final class MiiMonitor {
         sim.at(now + config.miimonMs(), Phase.POLL, this::poll);
     }
 
-    /** One link at one poll: ASSUMPTIONS 3 for the down wait, 4 and 15 for the up wait. */
+    /** One link at one poll: ASSUMPTIONS 3 for the down wait, 4 for the up wait, 15 when no link is active. */
     private void examine(LinkState link, long now) {
         boolean carrier = link.hasCarrier();
         switch (link.view()) {
@@ -75,9 +75,11 @@ public final class MiiMonitor {
                 }
             }
             case GOING_DOWN -> {
-                if (carrier) {
+                if (carrier && selector.active() == null) {
+                    enable(link, now, "carrier back before downdelay ended, no active link");
+                } else if (carrier) {
                     setView(link, MonitorView.UP, now, "carrier back before downdelay ended");
-                } else if (now >= link.waitStartMs() + config.effectiveDowndelayMs()) {
+                } else if (now >= link.viewSinceMs() + config.effectiveDowndelayMs()) {
                     disable(link, now, "downdelay ended");
                 }
             }
@@ -94,7 +96,7 @@ public final class MiiMonitor {
             case GOING_UP -> {
                 if (!carrier) {
                     setView(link, MonitorView.DOWN, now, "carrier gone before updelay ended");
-                } else if (now >= link.waitStartMs() + config.effectiveUpdelayMs()) {
+                } else if (now >= link.viewSinceMs() + config.effectiveUpdelayMs()) {
                     enable(link, now, "updelay ended");
                 }
             }
@@ -111,8 +113,8 @@ public final class MiiMonitor {
             after = selector.onNoActiveLink(links);
             reason = "active link disabled, no link up or waiting";
             if (after != null) {
-                LinkState waiting = ActiveBackupSelector.find(after, links);
-                String since = "waiting since " + waiting.waitStartMs();
+                LinkState waiting = LinkState.find(after, links);
+                String since = "waiting since " + waiting.viewSinceMs();
                 setView(waiting, MonitorView.UP, now, "enabled at once, no other link up (" + since + ")");
                 reason = "active link disabled, earliest waiting link used at once";
             }

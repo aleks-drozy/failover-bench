@@ -30,7 +30,7 @@ class ReadmeFirstScreenTest {
         String readme = Files.readString(Path.of("README.md"), UTF_8).replace("\r", "");
         String firstScreen = readme.substring(0, readme.indexOf("\n## "));
         assertTrue(readme.startsWith("# Failover Bench\n\n" + FIRST_LINE + "\n"), "title, then the spec's first line");
-        assertFalse(NETWORK_TERM.matcher(FIRST_LINE).find(), FIRST_LINE);
+        assertFalse(NETWORK_TERM.matcher(readme.split("\n")[2]).find(), "a networking term in the README's first line");
         assertTrue(firstScreen.contains(MODEL_LINE), "the model line is on the first screen");
         assertFalse(TEST_COUNT.matcher(readme).find(), "the README states a test count");
         List<String> sentences = sentences(firstScreen);

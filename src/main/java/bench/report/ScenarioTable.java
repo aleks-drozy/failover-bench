@@ -1,6 +1,5 @@
 package bench.report;
 
-import bench.run.ExpectationResult;
 import bench.run.RunResult;
 import java.util.ArrayList;
 import java.util.List;
@@ -20,9 +19,8 @@ public final class ScenarioTable {
         StringBuilder sb = new StringBuilder(String.format(Locale.ROOT, ROW, "SCENARIO", "RULES", "CHANGES", "LOST",
                 "MET"));
         for (RunResult result : results) {
-            long met = result.results().stream().filter(ExpectationResult::met).count();
             sb.append(String.format(Locale.ROOT, ROW, result.scenario(), ruleIds(rules, result.scenario()),
-                    result.changes().size(), result.lost(), met + " of " + result.results().size()));
+                    result.changes().size(), result.lost(), result.metCount() + " of " + result.results().size()));
         }
         return sb.toString();
     }

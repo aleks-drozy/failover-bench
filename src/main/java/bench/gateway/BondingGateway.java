@@ -107,12 +107,7 @@ public final class BondingGateway implements Gateway {
     }
 
     private LinkState find(String name) {
-        for (LinkState link : links) {
-            if (link.name().equals(name)) {
-                return link;
-            }
-        }
-        throw new IllegalArgumentException("no link named " + name);
+        return LinkState.find(name, links);
     }
 
     private void requireStarted() {

@@ -64,16 +64,18 @@ public final class ActiveBackupSelector {
     public String onLinkEnabled(String link, List<LinkState> links) {
         if (active == null) {
             active = link;
-        } else if (link.equals(primary) && takesOver(find(link, links), find(active, links))) {
+        } else if (link.equals(primary) && takesOver(LinkState.find(link, links), LinkState.find(active, links))) {
             active = link;
         }
         return active;
     }
 
     /**
-     * Called when the active link was lost and no link is up (ASSUMPTIONS 16, rule R14). The link in GOING_UP that
-     * started waiting earliest becomes active, equal start times going to declaration order; the caller enables
-     * it. Null when no link is waiting. With an active link already, nothing changes.
+     * Called when the active link was lost and no link is up (ASSUMPTIONS 16, rule R14). Of the links in GOING_UP
+     * that still have carrier at this moment, the one that started waiting earliest becomes active, equal start
+     * times going to declaration order; the caller enables it. A GOING_UP link without carrier is not waiting any
+     * more: the poll cancels its wait when it reaches it (ASSUMPTIONS 4). Null when no link is waiting. With an
+     * active link already, nothing changes.
      */
     public String onNoActiveLink(List<LinkState> links) {
         if (active != null) {
@@ -81,8 +83,8 @@ public final class ActiveBackupSelector {
         }
         LinkState earliest = null;
         for (LinkState link : links) {
-            boolean waiting = link.view() == MonitorView.GOING_UP;
-            if (waiting && (earliest == null || link.waitStartMs() < earliest.waitStartMs())) {
+            boolean waiting = link.view() == MonitorView.GOING_UP && link.hasCarrier();
+            if (waiting && (earliest == null || link.viewSinceMs() < earliest.viewSinceMs())) {
                 earliest = link;
             }
         }
@@ -122,15 +124,5 @@ public final class ActiveBackupSelector {
             }
         }
         return firstUp;
-    }
-
-    /** The link with this name. Package-private so the monitor can enable the link chosen by onNoActiveLink. */
-    static LinkState find(String name, List<LinkState> links) {
-        for (LinkState link : links) {
-            if (link.name().equals(name)) {
-                return link;
-            }
-        }
-        throw new IllegalArgumentException("no link named " + name);
     }
 }

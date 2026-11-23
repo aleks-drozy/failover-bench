@@ -14,7 +14,8 @@ import java.util.function.Function;
  */
 public final class Flakecheck {
 
-    public static final long SEED = 42;
+    /** Same-seed runs per scenario when the command names none, as in the demo. */
+    public static final int DEFAULT_RUNS = 3;
     public static final String DETERMINISM_BUG = "same seed, different event log: a determinism bug";
 
     private Flakecheck() {
@@ -34,13 +35,13 @@ public final class Flakecheck {
      * expectation: with the same event log, every run has the same results.
      */
     private static FlakeRow check(Scenario scenario, int runs, Function<Scenario, Gateway> gateways) {
-        RunResult first = Runner.run(scenario, SEED, gateways);
+        RunResult first = Runner.run(scenario, Runner.DEFAULT_SEED, gateways);
         FlakeStatus status = first.allMet() ? FlakeStatus.STABLE : FlakeStatus.FAILING;
         String reason = first.allMet() ? "" : "an expectation is not met (demo run " + scenario.name() + " lists it)";
         int minLost = first.lost();
         int maxLost = first.lost();
         for (int i = 1; i < runs; i++) {
-            RunResult again = Runner.run(scenario, SEED, gateways);
+            RunResult again = Runner.run(scenario, Runner.DEFAULT_SEED, gateways);
             if (!again.sha256().equals(first.sha256())) {
                 status = FlakeStatus.FLAKY;
                 reason = DETERMINISM_BUG;
@@ -48,7 +49,7 @@ public final class Flakecheck {
             minLost = Math.min(minLost, again.lost());
             maxLost = Math.max(maxLost, again.lost());
         }
-        String replay = "demo replay " + scenario.name() + " --seed " + SEED;
+        String replay = "demo replay " + scenario.name() + " --seed " + Runner.DEFAULT_SEED;
         return new FlakeRow(scenario.name(), scenario.randomness(), status, reason, replay, minLost, maxLost);
     }
 }

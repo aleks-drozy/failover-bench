@@ -11,15 +11,11 @@ public record ExpectationResult(Expectation expectation, boolean met, String act
     /** The expectation as written after "expect" in a scenario file, for example "active cell0 at 1100". */
     public String expected() {
         return switch (expectation) {
-            case Expectation.ActiveAt a -> "active " + orNone(a.link()) + " at " + a.timeMs();
+            case Expectation.ActiveAt a -> "active " + EventLog.orNone(a.link()) + " at " + a.timeMs();
             case Expectation.Changes c -> "changes " + c.n();
             case Expectation.LostExactly l -> "lost " + l.n();
             case Expectation.LostAtMost l -> "lost at-most " + l.n();
             case Expectation.NoChangeBetween n -> "no-change between " + n.fromMs() + " " + n.toMs();
         };
-    }
-
-    static String orNone(String link) {
-        return link == null ? "none" : link;
     }
 }

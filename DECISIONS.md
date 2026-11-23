@@ -258,11 +258,14 @@ reading that changes `ASSUMPTIONS.md` is logged there and in the disagreement lo
 
 ### Disagreement log
 
-None yet. Each entry will give the scenario, the expectation, the oracle value, the model value, the text relied
-on and which side changed (spec section 8 step 5).
+No disagreement found so far. Each entry gives the scenario, the expectation, the oracle value, the model value,
+the text relied on and which side changed (spec section 8 step 5).
 
 - 2026-11-23, test engineer step (plan step 6): the full comparison with the oracle's files made 143 checks and found
   0 disagreements, so no side changed. What was compared is under "Test engineer step" at the end of this file.
+- 2026-11-23, review fixes (plan step 8): `ASSUMPTIONS.md` entries 3, 8 and 16 were clarified (see "Review findings
+  2026-11-23", items C1, A3 and A8). After the fixes `ScenarioFactoryTest` met all 90 expectations and the same
+  comparison program, rerun against the fixed code, again printed `checks 143, disagreements 0`, so no side changed.
 
 ## Module plan
 
@@ -838,3 +841,190 @@ Runs: `.\mvnw.cmd -B verify`: BUILD SUCCESS, `Tests run: 205, Failures: 0, Error
 01:04 min. `RunnerTest` ran 16, `ScenarioParserTest` 28, `FlakecheckTest` 4, `SeededInvariantsTest` 1. The grep
 checks of spec criteria 18 to 23 were run in Git Bash from a script in `C:\scratch\failover-te-check`, deleted
 afterwards so no pattern is stored; each printed nothing.
+
+## Review findings 2026-11-23
+
+Plan step 8, the fixer. The four review passes of plan step 7 (code, security and determinism, honesty, adversarial)
+gave 43 findings: 5 major, 38 minor, no blocker. Every major finding and every minor one that fit the size cap was
+fixed; the rest are declined below with the reason. Items are numbered by lens: C code, S security, H honesty, A
+adversarial. Where two lenses found the same thing, the second points at the first.
+
+Size: `.\demo.cmd counts` printed 3589 before this step and 3667 after it (cap 3700), so no cut was needed.
+
+### Code review
+
+- C1 (major), `MiiMonitor`: a link in `GOING_DOWN` whose carrier came back while no link was active went back to
+  `UP` and nothing else happened, so the bond could keep no active link for the rest of the run while a link was up
+  with carrier, against rule R11. This was the open item M3 left for the manager. Fixed: in the `GOING_DOWN` branch
+  a poll that sees carrier back while no link is active enables the link and makes it active, through the same
+  `enable` path as entry 15. `ASSUMPTIONS.md` entry 3 now says so (the model change, closing the M3 item). Test: a
+  `MiiMonitorTest` case named for R11 with the reviewer's input (both links lose carrier at 1050 with downdelay 200,
+  cell0 gets it back at 1250): `1300 eth0 null` then `1300 null cell0`, cell0 active to the end. A fifth seeded
+  invariant (C12). No shipped expectation, contrast run or README table moved: `ScenarioFactoryTest` met all 90,
+  and the oracle comparison program printed `checks 143, disagreements 0`. Teeth checked by hand: with the old
+  `GOING_DOWN` branch put back and `RUNS` raised to 1200, the R11 case failed (`expected: <cell0> but was: <null>`)
+  and `SeededInvariantsTest` failed with `seed 1199: no active link for over 50 ms at 3815`. Both files were
+  restored from copies in `C:\scratch\failover-fix` and compared with `cmp`.
+- C2 (major), `TimelinePrinter`: the first choice at t=0 was rebuilt by starting a throwaway `BondingGateway`, so
+  the report layer hard-coded the bonding model; `SeededInvariantsTest` did the same. Fixed: `RunResult` has a new
+  `firstActive` component, which `Runner` already had, a change to the record in spec section 6 made for the same
+  reason as S3. `TimelinePrinter` and `SeededInvariantsTest` use it, and both rebuilds are gone. The optional part
+  was also done: the log now has `0 start active <link|none>` after any t=0 model notes, so the hash covers the
+  first choice. `RunnerTest` checks the new first line.
+- Golden hash change (criterion 5): the `start` line changes every event log, so `GoldenHashTest.FAILBACK_TRAP_SEED_42`
+  changed from `d6db11d5fcfcdeca9ca783ee568d73951c1d8f2515dbba3a52ab23f778784db0` to
+  `cafd24d02feab2e5ab4295ced466a4415c4d7f06ac962a610c263c9aa41668b4`. `.\demo.cmd replay failback-trap --seed 42`
+  printed the new value twice, and `--seed 7` printed the same. The README headline block shows the new prefix.
+- C3 (minor), `Main`: a scenario file that is not valid UTF-8 escaped as an `UncheckedIOException` with exit 1.
+  Fixed in `ScenarioParser.readLines`: any read failure is `scenario <file> line 0: cannot read the file as UTF-8
+  text`, so every command prints that and exits 2 through its existing handling. A `ScenarioParserTest` case writes
+  byte 0xE9. `SCENARIO_FORMAT.md` has the row.
+- C4 (minor), `TimedInjection`: the Javadoc said `fileOrder` makes same-millisecond injections run in file order.
+  Fixed: the Javadoc of `TimedInjection` and `Runner.run` says the list is in file order, `Runner` schedules it in
+  that order and the Simulation's insertion order keeps it; `fileOrder` stays because spec section 6 names it.
+- C5 (minor), `LinkState`: `waitStartMs` is the time of every view change. Renamed `viewSinceMs`, with
+  `setView(MonitorView view, long sinceMs)`; Javadoc kept.
+- C6 (minor), duplicated constants: one seed constant, `Runner.DEFAULT_SEED` (42), replaces `Main.DEFAULT_SEED` and
+  `Flakecheck.SEED`; `Flakecheck.DEFAULT_RUNS` (3) serves `flakecheck` and the demo; every scenarios path in `Main`
+  uses `SampleOutput.SCENARIOS`.
+- C7 (minor), duplicated helpers: `LinkState.find(name, links)` replaces the copies in `BondingGateway` and
+  `ActiveBackupSelector`; `orNone` moved from `ExpectationResult` to `EventLog`, which writes the log lines.
+- C8 (minor), streams in main code: `FlakeReport.ready()`, the identical count in `SampleOutput.demo`, the met
+  count in `ScenarioTable.format` and the `forEach` in `Main.flakecheck` are plain loops. The met count is
+  `RunResult.metCount()`, which `allMet()`, `Main.runFile` and the table share.
+- C9 (minor), `MiiMonitorTest` and `BondingGatewayTest`: the asserts on monitor views and model note wording were
+  dropped where the change list or the active link already shows the rule (R01 to R06, R14, R16, and the empty
+  notes in R17). `RunnerTest` still pins one note's format, which reaches the hash.
+- C10 (minor), `ScenarioParserTest`: the loss-of-0 row now expects
+  `=0, fileOrder=1, injection=Loss[link=cell0, percent=0.0]`, so a misread percent or time fails it. The fuller
+  rewrite to typed comparisons was declined for size; the row now covers every field of that injection.
+- C11 (minor), `ReadmeFirstScreenTest`: the networking-term check now reads the README's own first line, not the
+  test's constant.
+- C12 (minor), `SeededInvariantsTest`: the one-active-link check cannot fail with a single active field. Kept as
+  the spec words it, and a fifth invariant added: with `miimon` above 0, no stretch of more than `miimon` ms with
+  no active link while some link has had carrier for more than `miimon` ms. It found the C1 defect at seed 1199
+  (see C1); seeds 1 to 200 do not reach that state, so the R11 unit case is the regression test for C1.
+- C13 (minor), `pom.xml` `<name>`: declined. Spec section 3 item 1 (R2-D34) allows only the artifactId to change,
+  so the copied display name stays a known skeleton leftover until the orchestrator amends R2-D34 or records that
+  it stays. Raised in the step report. Same as H8.
+- C14 (minor), `EventLog.percent`: the branch for a non-whole percent could not run. Removed: the parser stores
+  whole percents only, and the value is logged with `Math.round`.
+- C15 (minor), `CrossJvmReplayTest`: a child that exits 0 and prints nothing now fails with "the second JVM printed
+  nothing". See S7 for the rest of that class.
+
+### Security and determinism review
+
+- S1 (major), `DeterminismRulesTest`: the scan missed the per-JVM hash-order leaks (`Set.of`, `Map.of` and the
+  hash collectors; the reviewer ran a scratch `Set.of` print in 6 JVMs and saw 3 orders) and other run-to-run
+  sources. Fixed: `BANNED` gains `Set.of(`, `Set.copyOf(`, `Map.of(`, `Map.ofEntries(`, `Map.copyOf(`, the three
+  hash collectors, `HashMap::new`, `HashSet::new`, the other hash map classes, `identityHashCode`, `parallel`,
+  `Executors.`, `Async(`, `new Timer`, `ThreadLocalRandom`, `SecureRandom` and `UUID.`. A `new Random(` with an
+  argument outside `bench/sim/Simulation.java` is refused as well (the spec allows one per run). The loop test
+  checks every token, and two asserts check the `Simulation` rule. Main code uses none of them. Widening
+  `CrossJvmReplayTest` to every scenario was declined: it needs a new command and more lines than are left.
+- S2 (minor), wall clock, default zone and locale, environment: added `ZonedDateTime.now`, `OffsetDateTime.now`,
+  `LocalTime.now`, `Year.now`, `Calendar.`, `GregorianCalendar`, `SimpleDateFormat`, `DateTimeFormatter.ofPattern`,
+  `NumberFormat.`, `new Formatter(`, `new Scanner(`, `MessageFormat`, `Collator.`, `System.getProperty` and
+  `System.getenv`; `out.format(` and `err.format(` are format calls that need `Locale.ROOT` first (one assert). The
+  scan walks `tools/` as well as `src/main/java`, and checks it reached `tools/JavaCheck.java`.
+- S3 (minor), no network: added `java.net.`, `HttpClient`, `Socket`, `URL(` and `URI.create`. The class comment
+  names ground rule 29 and the no-network rule.
+- S4 (minor), `ScenarioParser`: any character outside printable ASCII inside a line (after the line is trimmed) is
+  refused with `only printable ASCII characters are allowed`, a message that does not repeat the text, so a file
+  cannot send escape codes to the terminal and a tab cannot make a second link look like the first. A format
+  change: `SCENARIO_FORMAT.md` has the rule and the error row; the malformed table has a row with a real tab. No
+  shipped file changed.
+- S5 (minor), unbounded sizes: `duration` is at most 100000 (20 times the longest shipped scenario, 5000), with
+  `duration must be at most 100000`, which bounds packets, polls and log lines. The optional file-size limit was not
+  added, because the duration limit already bounds the work. Format change in `SCENARIO_FORMAT.md` (the directive
+  line, the rules and the error table); one malformed row. No shipped or oracle file changed.
+- S6 (minor), non-UTF-8 file: same as C3.
+- S7 (minor), `CrossJvmReplayTest`: the wait sits in `try`, and `finally` calls `destroyForcibly().waitFor(30
+  seconds)` on the child however the wait ends (a no-op once it has exited), so it cannot outlive the test or hold
+  the temporary folder. The child runs with `-Xmx64m`. Criterion 4 is unchanged: 180 seconds, then a plain message.
+- S8 (minor), `.github/workflows/ci.yml` uses movable major-version tags: declined, because the spec keeps that file
+  byte for byte as in skeleton-green. Accepted as inherited; pin each action to a full commit SHA before the
+  workflow is first run.
+
+### Honesty review
+
+- H1 (minor), seeded runs and random loss: `SeededInvariantsTest` now counts both figures and prints
+  `no violation found in 200 seeded runs (71 of them set a loss rate above 0 on a link, and 31 lost packets to
+  random loss)`, the line in the README.
+- H2 (minor): the README says each change of the active link starts from the link that was active, which is what
+  the test checks, and names the new invariant.
+- H3 (minor): a Limits line says every shipped scenario has `randomness no` and logs the same for any seed (checked:
+  `--seed 7` and `--seed 42` printed the same hash), and the seed matters only to a `randomness yes` scenario and to
+  the seeded schedules.
+- H4 (minor): the Surefire citation now says the build succeeds by default and that `failOnFlakeCount` can fail it,
+  as the saved page states.
+- H5 (minor): the README says the comparison program and the oracle's `work/` helper were scratch tools not in the
+  repo, and that notes section 3.17 and the total of 95 include the scenario later cut. `oracle/NOTES.md` is
+  unchanged.
+- H6 (minor), figures in README prose: `SeededInvariantsTest` fails if the README does not hold the line it prints,
+  so that figure cannot go stale. The `READINESS READY` sentence was left as it is: `FlakecheckTest` asserts that
+  the shipped scenarios end with `READINESS READY`, so the build fails before that sentence could go stale.
+- H7 (minor), timings placeholder: declined here. `evidence/timings.txt` is written by the DevOps step (plan step
+  9), and the demo median and baseline median go into "How to run" from that file only.
+- H8 (minor), `pom.xml` `<name>`: same as C13, declined pending the orchestrator.
+- H9 (minor), commit authorship: declined. No agent rewrites history. For the morning report: every commit names
+  Alex as author and committer with the agent as a co-author trailer; he decides before any push whether that
+  stands with the role line or whether later agent commits use their own author identity.
+- H10 (minor), the `@Disabled` text points at the cheat sheet: declined, because spec section 11 sets that text
+  word for word. Raised in the step report for the orchestrator (for example, point it at `ASSUMPTIONS.md` entry
+  18 and `RULES.csv` R18 and log the change against spec section 11).
+- H11 (minor): the README says the contrast runs give the link changes and packets lost that the contrast column
+  or notes section 5 gives, and that R07 shares R08's run.
+- H12 (minor): the disagreement log opens with "No disagreement found so far."
+
+### Adversarial review
+
+- A1 (major), the bond stays with no active link: same defect as C1, fixed there. The R11 unit case uses the code
+  reviewer's input; this reviewer's input reaches the same branch.
+- A2 (major), the seed never reached the random draws in any test, so a seed salted per JVM start in `Runner`
+  passed every test. Fixed: the oracle's `tunnel-random-loss.txt` from commit `914ca1d` is back as a test-only file,
+  `src/test/scenarios/tunnel-random-loss.txt`, with a test-only comment on line 1 and the oracle's lines unchanged
+  (checked with `diff`). `ReplayDeterminismTest` runs it twice with seed 42 next to the shipped scenarios and
+  checks that seeds 1 and 2 give different hashes. `GoldenHashTest` pins its seed-42 hash,
+  `2e9fdd89d0da4c4df2e13432341a467d7e72de748e52bf7b286a29615ed7e331`, which a scratch program
+  (`C:\scratch\failover-fix\TunnelHash.java`, run with `java -cp target/classes`) printed in two separate JVMs.
+  `ThreadLocalRandom`, `SecureRandom`, `UUID.` and `identityHashCode` are banned (S1). `SeededInvariantsTest` ties
+  its printed counts to the README (H6). The planted change was not rerun; the new tests fail on any run-to-run
+  change of the random draws, because the tunnel run loses packets at random from 1000 ms.
+- A3 (minor), R14 used a waiting link that had lost carrier again: fixed in `ActiveBackupSelector.onNoActiveLink`,
+  which now passes over a `GOING_UP` link without carrier, because the same poll would cancel its wait (entry 4).
+  `ASSUMPTIONS.md` entry 16 says so. Test: a `MiiMonitorTest` case with the reviewer's input gives one change,
+  `300 eth0 null` (traced by hand, not checked by reverting). `primaryOrFirstUp` was not changed: an `UP` link that
+  has just lost carrier stays enabled and may stay active under entry 3, so reading its view is consistent there.
+  The two-phase poll the reviewer offers as the alternative was declined (see A4).
+- A4 (minor), `expect changes` counts a zero-length `none` between two changes in one millisecond: declined.
+  Changes reach the harness through `GatewayListener.activeChanged`, which is part of the gateway boundary in spec
+  section 6, and entry 12 (spec section 5.2 item 12) counts every change. Merging same-millisecond changes, or a
+  two-phase poll, would change model choices 12 and 13 that the oracle step worked from, and new expectations for
+  such a case need a separate oracle step (spec section 8). No shipped run has two changes in one millisecond. The
+  README Limits list now names this.
+- A5 (minor), expectations are judged from the gateway's own reports, not from `activeLink()`: declined. The only
+  `Gateway` in the repo reports changes and answers `activeLink()` from the same selector field, so they cannot
+  differ; a consistency check in `RecordingGateway` with its own test belongs with a second `Gateway`, the unbuilt
+  next step, and would cost about 25 of the 33 counted lines left.
+- A6 (minor), the next step was overstated: the README says the files pin the model's poll times (entry 1) and
+  would need time windows or a tolerance before a real bond could run them.
+- A7 (minor), a loss run went on across a change of the active link: fixed in `TrafficProbe`, which reads
+  `activeLink()` before each packet and starts a new run when the link differs from the last packet's. Test: a
+  `TrafficProbeTest` case where both modems lose carrier and the `CARRIER_DOWN` run splits at the 300 change. The
+  event log holds single packets, not runs, so no hash moved; the README blocks are unchanged by it.
+- A8 (minor), R12 says "under any policy" but the model uses the primary at t=0 only with carrier: fixed in the
+  docs. `ASSUMPTIONS.md` entry 8 says a primary declared with carrier down is enabled like any other link when it
+  returns, and the README Limits list says so. `RULES.csv` keeps its statement, which restates the HOWTO's case.
+
+### Runs after the fixes
+
+- `.\mvnw.cmd -B verify`: BUILD SUCCESS, `Tests run: 212, Failures: 0, Errors: 0, Skipped: 1`, Maven's total time
+  01:02 min on the last run, after the docs were written (01:18 min on the run before). `MiiMonitorTest` ran 11,
+  `ScenarioParserTest` 30, `TrafficProbeTest` 6, `GoldenHashTest` 2, `ReplayDeterminismTest` 2,
+  `ScenarioFactoryTest` 90.
+- `.\demo.cmd`: exit 0, first line the header with the model sentence, last line `READINESS READY`.
+  `.\demo.cmd flakecheck`: `READINESS READY`, exit 0.
+- `.\demo.cmd counts`: `Java lines (non-blank, non-comment, src/main plus src/test): 3667 in 69 files (cap 3700)`.
+- The spec's grep checks for criteria 18 to 23 were run in Git Bash from a script in `C:\scratch\failover-fix`,
+  deleted afterwards so no pattern is stored. Each printed nothing, and `grep -c "<dependency>" pom.xml` printed 1.

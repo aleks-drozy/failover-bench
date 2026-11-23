@@ -4,7 +4,6 @@ import bench.bond.BondConfig;
 import bench.bond.Reselect;
 import bench.link.LinkSpec;
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -23,6 +22,8 @@ public final class ScenarioParser {
     private static final List<String> REQUIRED = List.of("name", "story", "duration", "randomness");
     private static final List<String> OPTIONS = List.of("miimon", "updelay", "downdelay", "primary",
             "primary_reselect");
+    /** 20 times the longest shipped scenario, so a typing slip cannot fill the memory with log lines. */
+    private static final int MAX_DURATION_MS = 100_000;
 
     private final Path path;
     private final String file;
@@ -51,11 +52,15 @@ public final class ScenarioParser {
         try {
             texts = Files.readAllLines(path, StandardCharsets.UTF_8);
         } catch (IOException e) {
-            throw new UncheckedIOException(e);
+            throw new ScenarioException(file, 0, "cannot read the file as UTF-8 text");
         }
         lastLine = texts.size();
         for (int i = 0; i < texts.size(); i++) {
             String text = texts.get(i).trim();
+            // Space to tilde is printable ASCII. The message does not repeat the text, which may hold escape codes.
+            if (!text.matches("[ -~]*")) {
+                throw new ScenarioException(file, i + 1, "only printable ASCII characters are allowed");
+            }
             if (!text.isEmpty() && !text.startsWith("#")) {
                 sortLine(new ScenarioLine(file, i + 1, text));
             }
@@ -123,6 +128,9 @@ public final class ScenarioParser {
     private Scenario build() {
         String name = readName(settings.get("name"));
         long durationMs = settings.get("duration").aboveZero(1, "duration");
+        if (durationMs > MAX_DURATION_MS) {
+            throw settings.get("duration").problem("duration must be at most " + MAX_DURATION_MS);
+        }
         ScenarioLine randomnessLine = settings.get("randomness");
         boolean randomness = randomnessLine.oneOf(1, "yes", "no").equals("yes");
         ScenarioLine reselectLine = settings.get("option primary_reselect");

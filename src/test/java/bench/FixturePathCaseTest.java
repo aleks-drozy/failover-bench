@@ -22,7 +22,7 @@ class FixturePathCaseTest {
         List<String> paths = new ArrayList<>(List.of("README.md", slashes(RulesCsv.FILE),
                 slashes(SampleOutput.SCENARIOS), "scenarios/pending", "scenarios/failback-trap.txt",
                 "scenarios/failback-trap-fixed.txt", "src/main/java/bench/Main.java", "tools/JavaCheck.java",
-                "src/test/scenarios/wrong-expectation.txt"));
+                "src/test/scenarios/wrong-expectation.txt", "src/test/scenarios/tunnel-random-loss.txt"));
         for (List<String> row : RulesCsv.rows(RulesCsv.FILE)) {
             for (String name : row.get(3).split(" ")) {
                 paths.add("scenarios/" + name + ".txt");

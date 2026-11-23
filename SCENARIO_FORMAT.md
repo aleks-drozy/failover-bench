@@ -1,6 +1,6 @@
 # Scenario format
 
-Last updated: 2026-11-22
+Last updated: 2026-11-23
 
 A scenario file describes one run of the gateway: its links, the options of the bonding model, what happens to
 the links and when, and what the run is expected to show. The behaviour behind each directive is in
@@ -31,7 +31,7 @@ Where the files live:
 ```
 name <id>                                   required; equals the file name without .txt
 story <plain English, one line>             required; civilian (train, depot, vehicle gateway)
-duration <ms>                               required
+duration <ms>                               required; at most 100000
 randomness yes|no                           required; yes only if a loss line is present
 option miimon <ms>                          default 100
 option updelay <ms>                         default 0
@@ -57,8 +57,11 @@ Details:
 - `story` and `label` take the rest of the line as their text. In a `link` line, `carrier` (default `up`) comes
   before `label`, and `label` is last. Without a label, the timeline uses the link name.
 - `name`, `story`, `duration`, `randomness`, `probe every` and each `option` appear at most once.
-- `duration`, `probe every` and `speed` are above 0. `miimon`, `updelay`, `downdelay`, `warmup` and every time
-  are 0 or more. A loss percent is from 0 to 100; 0 turns random loss off for that link.
+- A file is UTF-8 text. Spaces and control characters at the start and end of a line are ignored; anywhere else
+  a line holds printable ASCII characters only (space to `~`), so a tab or a terminal escape code is refused.
+- `duration`, `probe every` and `speed` are above 0, and `duration` is at most 100000 (20 times the longest
+  shipped scenario). `miimon`, `updelay`, `downdelay`, `warmup` and every time are 0 or more. A loss percent
+  is from 0 to 100; 0 turns random loss off for that link.
 - A link name is one token, and `none` is not allowed as a link name.
 - Every time in an `at` or `expect` line is at most `duration`.
 - A file has at least one `expect` line. The shipped scenarios have at least two each.
@@ -99,6 +102,9 @@ test-only malformed file has exactly one problem.
 | A number that is not a whole number | `not a whole number: <token>` |
 | A word that is not one of the allowed values | `<token> is not one of: <allowed values, space separated>` |
 | `duration`, `probe every` or `speed` of 0 | `<duration, probe every or speed> must be above 0` |
+| A `duration` over 100000 | `duration must be at most 100000` |
+| A line with a character outside printable ASCII, such as a tab or an escape code | `only printable ASCII characters are allowed` (the message does not repeat the line) |
+| A file that is not valid UTF-8 text or cannot be read, reported at line 0 | `cannot read the file as UTF-8 text` |
 | A loss percent over 100 | `loss percent must be 0 to 100` |
 | A time beyond `duration` | `time <t> is after duration <d>` |
 | `no-change between` with the first time not before the second | `no-change between needs the first time before the second` |

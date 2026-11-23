@@ -1,6 +1,7 @@
 package bench.run;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.fail;
 
 import bench.scenario.ScenarioParser;
@@ -15,7 +16,9 @@ import org.junit.jupiter.api.io.TempDir;
 
 /**
  * Replay across JVMs: a second java process started from target/classes prints the same hash as this JVM. The
- * child writes to a file, so a full pipe cannot block it. The wait is wide because this machine's speed varies.
+ * child writes to a file, so a full pipe cannot block it, and gets a small heap. The wait is wide because this
+ * machine's speed varies. However the wait ends, a child still running is stopped and waited for, so it cannot
+ * outlive the test or hold the temporary folder open.
  */
 class CrossJvmReplayTest {
 
@@ -26,17 +29,21 @@ class CrossJvmReplayTest {
         String java = ProcessHandle.current().info().command()
                 .orElseThrow(() -> new AssertionError("this JVM does not report its java command"));
         Path output = dir.resolve("replay.txt");
-        ProcessBuilder builder = new ProcessBuilder(java, "-cp", "target/classes", "bench.Main", "replay",
-                "failback-trap", "--seed", "42");
+        ProcessBuilder builder = new ProcessBuilder(java, "-Xmx64m", "-cp", "target/classes", "bench.Main",
+                "replay", "failback-trap", "--seed", "42");
         builder.redirectErrorStream(true);
         builder.redirectOutput(output.toFile());
         Process child = builder.start();
-        if (!child.waitFor(180, TimeUnit.SECONDS)) {
-            child.destroyForcibly();
-            fail("the replay in a second JVM did not finish within 180 seconds, so it was stopped");
+        try {
+            if (!child.waitFor(180, TimeUnit.SECONDS)) {
+                fail("the replay in a second JVM did not finish within 180 seconds, so it was stopped");
+            }
+        } finally {
+            child.destroyForcibly().waitFor(30, TimeUnit.SECONDS);
         }
         List<String> lines = Files.readAllLines(output, StandardCharsets.UTF_8);
         assertEquals(0, child.exitValue(), "the second JVM printed: " + lines);
+        assertFalse(lines.isEmpty(), "the second JVM printed nothing");
         assertEquals(expected, lines.get(lines.size() - 1));
     }
 }

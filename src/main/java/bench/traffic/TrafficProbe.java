@@ -22,6 +22,7 @@ public final class TrafficProbe {
     private int delivered;
     private int lost;
     private boolean previousLost;
+    private String previousActive;
 
     public TrafficProbe(Simulation sim, Gateway gateway, int intervalMs, long durationMs) {
         if (intervalMs <= 0 || durationMs < 0) {
@@ -59,25 +60,30 @@ public final class TrafficProbe {
 
     private void sendOne() {
         long now = sim.now();
+        String active = gateway.activeLink().orElse(null);
         PacketOutcome outcome = gateway.send(now);
         sent++;
         if (outcome.delivered()) {
             delivered++;
         } else {
             lost++;
-            addToLossRuns(now, Objects.requireNonNull(outcome.reason(), "a lost packet needs a reason"));
+            addToLossRuns(now, Objects.requireNonNull(outcome.reason(), "a lost packet needs a reason"), active);
         }
         previousLost = !outcome.delivered();
+        previousActive = active;
         long next = now + intervalMs;
         if (next < durationMs) {
             sim.at(next, Phase.PACKET, this::sendOne);
         }
     }
 
-    /** A lost packet extends the last run when the packet just before it was lost for the same reason. */
-    private void addToLossRuns(long now, String reason) {
+    /**
+     * A lost packet extends the last run when the packet just before it was lost for the same reason on the same
+     * active link (or with none), so a run never spans a change of the active link.
+     */
+    private void addToLossRuns(long now, String reason, String active) {
         int last = lossRuns.size() - 1;
-        if (previousLost && lossRuns.get(last).reason().equals(reason)) {
+        if (previousLost && lossRuns.get(last).reason().equals(reason) && Objects.equals(active, previousActive)) {
             LossRun run = lossRuns.get(last);
             lossRuns.set(last, new LossRun(run.fromMs(), now, run.packets() + 1, reason));
         } else {

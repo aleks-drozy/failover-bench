@@ -1,5 +1,6 @@
 package bench.check;
 
+import bench.run.Runner;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -8,7 +9,12 @@ public record FlakeReport(List<FlakeRow> rows, int sameSeedRuns) {
 
     /** READY when no row is FAILING or FLAKY. */
     public boolean ready() {
-        return rows.stream().allMatch(row -> row.status() == FlakeStatus.STABLE);
+        for (FlakeRow row : rows) {
+            if (row.status() != FlakeStatus.STABLE) {
+                return false;
+            }
+        }
+        return true;
     }
 
     /**
@@ -18,7 +24,7 @@ public record FlakeReport(List<FlakeRow> rows, int sameSeedRuns) {
      */
     public List<String> lines() {
         List<String> lines = new ArrayList<>();
-        lines.add("flakecheck: each scenario run " + sameSeedRuns + " times with seed " + Flakecheck.SEED + ".");
+        lines.add("flakecheck: each scenario run " + sameSeedRuns + " times with seed " + Runner.DEFAULT_SEED + ".");
         lines.add("It guards the harness's own determinism (same seed, same event log).");
         lines.add("It does not detect real-world flakiness, and it runs no seed sweep.");
         for (FlakeRow row : rows) {

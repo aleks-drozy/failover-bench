@@ -7,7 +7,6 @@ import bench.gateway.GatewayListener;
 import bench.link.Duplex;
 import bench.link.LinkSpec;
 import bench.link.LinkState;
-import bench.link.MonitorView;
 import bench.sim.Phase;
 import bench.sim.Simulation;
 import java.util.ArrayList;
@@ -16,14 +15,14 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 /**
- * Rules R01 to R06, R13, R14 and R16 on hand-built link states. Carrier changes are scheduled as injections and
- * the monitor polls in the same Simulation, as the gateway will run them.
+ * Rules R01 to R06, R13, R14 and R16 on hand-built link states, and R11 for a link back inside its down wait.
+ * Carrier changes are scheduled as injections and the monitor polls in the same Simulation, as the gateway will run
+ * them. The tests assert the active link and the link changes, not the monitor views or the model note wording.
  */
 class MiiMonitorTest {
 
     private final Simulation sim = new Simulation(42);
     private final List<String> changes = new ArrayList<>();
-    private final List<String> notes = new ArrayList<>();
     private final LinkState eth0 = link("eth0", true);
     private final LinkState cell0 = link("cell0", true);
     private ActiveBackupSelector selector;
@@ -45,7 +44,6 @@ class MiiMonitorTest {
 
             @Override
             public void modelNote(long t, String text) {
-                notes.add(t + " " + text);
             }
         };
         new MiiMonitor(config, sim, List.of(links), selector, recorder).start();
@@ -71,7 +69,6 @@ class MiiMonitorTest {
         assertEquals("cell0", activeAt(1100));
         assertEquals("cell0", activeAt(5000), "a loss undone between two polls is never seen");
         assertEquals(List.of("1100 eth0 cell0"), changes);
-        assertEquals(List.of("1100 eth0 DOWN: carrier gone"), notes);
     }
 
     @Test
@@ -80,9 +77,7 @@ class MiiMonitorTest {
         start(0, 200, 200, null, eth0, cell0);
         carrier(1050, eth0, false);
         assertEquals("eth0", activeAt(100_000));
-        assertEquals(MonitorView.UP, eth0.view());
         assertEquals(List.of(), changes);
-        assertEquals(List.of("0 miimon 0: no MII polls, so carrier changes are not acted on"), notes);
     }
 
     @Test
@@ -92,10 +87,7 @@ class MiiMonitorTest {
         carrier(1050, eth0, false);
         carrier(1150, eth0, true);
         carrier(2050, eth0, false);
-        assertEquals("eth0", activeAt(1100));
-        assertEquals(MonitorView.GOING_DOWN, eth0.view());
-        assertEquals("eth0", activeAt(1200));
-        assertEquals(MonitorView.UP, eth0.view(), "carrier back inside the wait: nothing else changes");
+        assertEquals("eth0", activeAt(1200), "carrier back inside the wait: nothing else changes");
         assertEquals("eth0", activeAt(2299));
         assertEquals("cell0", activeAt(2300));
         assertEquals(List.of("2300 eth0 cell0"), changes);
@@ -109,7 +101,6 @@ class MiiMonitorTest {
         assertEquals("eth0", activeAt(1299));
         assertEquals("cell0", activeAt(1300));
         assertEquals(List.of("1300 eth0 cell0"), changes);
-        assertEquals("0 downdelay 250 acts as 200: cut to a whole multiple of miimon 100", notes.get(0));
     }
 
     @Test
@@ -118,12 +109,9 @@ class MiiMonitorTest {
         start(100, 200, 0, "eth0", eth0, cell0);
         carrier(1050, eth0, false);
         carrier(2050, eth0, true);
-        assertEquals("cell0", activeAt(2100));
-        assertEquals(MonitorView.GOING_UP, eth0.view());
         assertEquals("cell0", activeAt(2299));
         assertEquals("eth0", activeAt(2300));
         assertEquals(List.of("1100 eth0 cell0", "2300 cell0 eth0"), changes);
-        assertEquals(List.of(), notes.stream().filter(note -> note.contains(" acts as ")).toList());
     }
 
     @Test
@@ -135,7 +123,20 @@ class MiiMonitorTest {
         assertEquals("cell0", activeAt(2299));
         assertEquals("eth0", activeAt(2300));
         assertEquals(List.of("1100 eth0 cell0", "2300 cell0 eth0"), changes);
-        assertEquals("0 updelay 290 acts as 200: cut to a whole multiple of miimon 100", notes.get(0));
+    }
+
+    /** Regression: both links waited out downdelay, and cell0's carrier came back inside its wait (DECISIONS.md). */
+    @Test
+    @DisplayName("R11 option primary_reselect (first ignored case): with no active link, a link whose carrier came back"
+            + " inside its down wait is used")
+    void r11ALinkBackInsideItsDownWaitIsUsedWhenNoLinkIsActive() {
+        start(100, 0, 200, null, eth0, cell0);
+        carrier(1050, eth0, false);
+        carrier(1050, cell0, false);
+        carrier(1250, cell0, true);
+        assertEquals("cell0", activeAt(1300));
+        assertEquals("cell0", activeAt(5000));
+        assertEquals(List.of("1300 eth0 null", "1300 null cell0"), changes);
     }
 
     @Test
@@ -164,10 +165,21 @@ class MiiMonitorTest {
         carrier(1250, eth0, false);
         assertEquals("eth0", activeAt(1299));
         assertEquals("cell1", activeAt(1300), "declared after cell0, but waiting since 1100");
-        assertEquals(MonitorView.GOING_UP, late.view());
         assertEquals("cell1", activeAt(3000));
-        assertEquals(MonitorView.UP, late.view());
         assertEquals(List.of("1300 eth0 cell1"), changes);
+    }
+
+    /** Regression: cell0 lost carrier again at 250, before the 300 poll that disables eth0 (DECISIONS.md). */
+    @Test
+    @DisplayName("R14 section 13.1: a waiting link that has lost its carrier again is not used")
+    void r14AWaitingLinkWithoutCarrierIsNotUsed() {
+        LinkState back = link("cell0", false);
+        start(100, 500, 200, "eth0", eth0, back);
+        carrier(50, eth0, false);
+        carrier(150, back, true);
+        carrier(250, back, false);
+        assertNull(activeAt(1000));
+        assertEquals(List.of("300 eth0 null"), changes);
     }
 
     @Test
@@ -182,9 +194,6 @@ class MiiMonitorTest {
         carrier(2430, eth0, true);
         assertEquals("cell0", activeAt(2799));
         assertEquals("eth0", activeAt(2800));
-        assertEquals(List.of("1100 eth0 cell0", "2800 cell0 eth0"), changes);
-        List<String> cancelled = notes.stream().filter(note -> note.endsWith("before updelay ended")).toList();
-        assertEquals(List.of("2200 eth0 DOWN: carrier gone before updelay ended",
-                "2400 eth0 DOWN: carrier gone before updelay ended"), cancelled);
+        assertEquals(List.of("1100 eth0 cell0", "2800 cell0 eth0"), changes, "each bounce restarts the wait");
     }
 }

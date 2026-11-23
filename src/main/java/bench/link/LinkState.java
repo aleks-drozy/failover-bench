@@ -1,5 +1,7 @@
 package bench.link;
 
+import java.util.List;
+
 /**
  * One link during a run: its declaration, what the scenario has done to it, and the view of the MII monitor. A
  * new state is the link at the initial enslave (ASSUMPTIONS 8): carrier as declared, view UP with carrier and
@@ -13,7 +15,7 @@ public final class LinkState {
     private boolean silent;
     private double lossPercent;
     private MonitorView view;
-    private long waitStartMs;
+    private long viewSinceMs;
 
     public LinkState(LinkSpec spec) {
         this.spec = spec;
@@ -67,12 +69,22 @@ public final class LinkState {
     }
 
     /** When the current view began. For GOING_DOWN and GOING_UP this is the poll that started the wait. */
-    public long waitStartMs() {
-        return waitStartMs;
+    public long viewSinceMs() {
+        return viewSinceMs;
     }
 
-    public void setView(MonitorView view, long waitStartMs) {
+    public void setView(MonitorView view, long sinceMs) {
         this.view = view;
-        this.waitStartMs = waitStartMs;
+        this.viewSinceMs = sinceMs;
+    }
+
+    /** The link with this name among the given links. */
+    public static LinkState find(String name, List<LinkState> links) {
+        for (LinkState link : links) {
+            if (link.name().equals(name)) {
+                return link;
+            }
+        }
+        throw new IllegalArgumentException("no link named " + name);
     }
 }

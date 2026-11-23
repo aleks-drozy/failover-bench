@@ -1,6 +1,6 @@
 # Model choices
 
-Last updated: 2026-11-22
+Last updated: 2026-11-23
 
 The bonding model follows the rules in `rules/RULES.csv`, which restate the Linux Ethernet Bonding Driver HOWTO
 (as read on 2026-11-22) in this repo's own words. Where the HOWTO does not say exactly what happens, the model
@@ -37,7 +37,9 @@ warning is printed. When the timeline mentions the rounding it calls it a "model
 `downdelay` counts from the poll that first sees carrier gone; the view becomes `GOING_DOWN`. The link is
 disabled (`DOWN`) at the poll at that time plus the effective `downdelay`, if that poll still sees carrier gone.
 If a later poll, up to and including that one, sees carrier back, the view returns to `UP` and nothing else
-changes. With an effective `downdelay` of 0 the link is disabled at the poll that first sees carrier gone. While
+changes, unless there is no active link at that moment: then entry 15 applies, and the link is enabled and made
+active (rule R11). That case arises when the active link is disabled while every other link is waiting out
+`downdelay`. With an effective `downdelay` of 0 the link is disabled at the poll that first sees carrier gone. While
 a link waits in `GOING_DOWN` it stays enabled; if it is the active link it stays active, and its packets are
 lost with reason `CARRIER_DOWN`.
 
@@ -72,7 +74,9 @@ link stays.
 At t=0, before any injection: a link declared with carrier up (the default) starts with view `UP`, a link
 declared with carrier down starts with view `DOWN`, and no wait is in progress. The primary is made active if it
 is up (R12), else the first up link in declaration order, else none. This first choice is not a link change
-(entry 12).
+(entry 12). A primary declared with carrier down is therefore not made active at t=0. When it comes back it is
+enabled like any other link (entry 14), so under `failure` it is not used while another link is active. The
+model does not read rule R12 as forcing the primary in on its first return.
 
 ## 9. Model choice, not stated in the HOWTO: warm-up and silence
 
@@ -122,7 +126,9 @@ active, whatever its `updelay`.
 ## 16. Model choice, not stated in the HOWTO: links waiting when the active link is lost (rule R14)
 
 When the active link is disabled and no other link is up, the link in `GOING_UP` that started waiting earliest
-is enabled at once and made active, whatever is left of its `updelay`. Equal start times go to declaration
+is enabled at once and made active, whatever is left of its `updelay`. Only a link that still has carrier at that
+moment counts as waiting: a link in `GOING_UP` whose carrier has gone again, and which the poll has not reached
+yet (entry 13), would have its wait cancelled by that poll (entry 4), so it is passed over. Equal start times go to declaration
 order. Any other waiting links keep waiting.
 
 ## 17. Model choice, not stated in the HOWTO: monitoring off (rule R02)

@@ -5,15 +5,18 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import bench.bond.BondConfig;
 import bench.bond.Reselect;
-import bench.gateway.Gateway;
 import bench.gateway.Injection;
 import bench.link.Duplex;
 import bench.link.LinkSpec;
 import bench.scenario.Scenario;
 import bench.scenario.TimedInjection;
-import bench.sim.Simulation;
 import bench.traffic.PacketOutcome;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Random;
 import java.util.TreeMap;
@@ -22,8 +25,8 @@ import org.junit.jupiter.api.Test;
 /**
  * Seeded invariants (build spec section 11): 200 schedules of random injections on three links over 10,000 ms, with
  * options from small fixed sets, each drawn by java.util.Random from its own seed. This is not property-based
- * testing: there is no shrinking and no generator library. The printed line gives the number of runs and how many
- * of them lost packets to random loss.
+ * testing: there is no shrinking and no generator library. The printed line gives the number of runs, how many of
+ * them set a loss rate above 0 on a link and how many lost packets to random loss; README.md must hold that line.
  */
 class SeededInvariantsTest {
 
@@ -31,7 +34,8 @@ class SeededInvariantsTest {
     private static final int DURATION = 10_000;
 
     @Test
-    void noViolationFoundInTheSeededRuns() {
+    void noViolationFoundInTheSeededRuns() throws IOException {
+        int withLossSet = 0;
         int withRandomLoss = 0;
         for (long seed = 1; seed <= RUNS; seed++) {
             Scenario scenario = schedule(new Random(seed));
@@ -45,34 +49,40 @@ class SeededInvariantsTest {
                 last = time;
             }
             checkActiveLink(scenario, result, where);
+            boolean lossSet = scenario.injections().stream().anyMatch(t -> t.injection() instanceof Injection.Loss l
+                    && l.percent() > 0);
+            withLossSet += lossSet ? 1 : 0;
             boolean random = result.lossRuns().stream().anyMatch(run -> run.reason().equals(PacketOutcome.RANDOM_LOSS));
             withRandomLoss += random ? 1 : 0;
         }
-        System.out.println("SeededInvariantsTest: no violation found in " + RUNS + " seeded runs ("
-                + withRandomLoss + " of them lost packets to random loss)");
+        String summary = "no violation found in " + RUNS + " seeded runs (" + withLossSet + " of them set a loss rate"
+                + " above 0 on a link, and " + withRandomLoss + " lost packets to random loss)";
+        System.out.println("SeededInvariantsTest: " + summary);
+        String readme = Files.readString(Path.of("README.md"), StandardCharsets.UTF_8);
+        assertTrue(readme.contains(summary), "README.md does not hold the line this run printed: " + summary);
     }
 
     /**
-     * One active link at a time: every change starts from the link the first choice or the previous change left
-     * active. With miimon above 0, the active link has carrier down for at most effective downdelay plus miimon
-     * milliseconds in a row, counted against the carrier the schedule sets.
+     * One active link at a time: every change starts from the link the run's first choice or the previous change
+     * left active. With miimon above 0: the active link has carrier down for at most effective downdelay plus miimon
+     * milliseconds in a row, and there is no active link for at most miimon milliseconds in a row while some link
+     * has had carrier for more than miimon milliseconds (rule R11). Both count against the carrier the schedule sets.
      */
     private static void checkActiveLink(Scenario scenario, RunResult result, String where) {
-        Gateway fresh = Runner.bondingGateway(scenario);
-        fresh.start(new Simulation(0), new EventLog());
-        String active = fresh.activeLink().orElse(null);
-        TreeMap<String, Boolean> carrier = new TreeMap<>();
-        scenario.links().forEach(link -> carrier.put(link.name(), link.carrierAtStart()));
-        BondConfig config = scenario.config();
-        int limit = config.miimonMs() == 0 ? DURATION + 1 : config.effectiveDowndelayMs() + config.miimonMs();
+        String active = result.firstActive();
+        TreeMap<String, Long> carrierSince = new TreeMap<>();
+        scenario.links().stream().filter(LinkSpec::carrierAtStart).forEach(link -> carrierSince.put(link.name(), 0L));
+        int miimon = scenario.config().miimonMs();
+        int limit = miimon == 0 ? DURATION + 1 : scenario.config().effectiveDowndelayMs() + miimon;
         int next = 0;
         int change = 0;
         int downFor = 0;
+        int noneFor = 0;
         for (long t = 0; t <= DURATION; t++) {
             for (; next < scenario.injections().size() && scenario.injections().get(next).timeMs() == t; next++) {
                 switch (scenario.injections().get(next).injection()) {
-                    case Injection.CarrierDown down -> carrier.put(down.link(), false);
-                    case Injection.CarrierUp up -> carrier.put(up.link(), true);
+                    case Injection.CarrierDown down -> carrierSince.remove(down.link());
+                    case Injection.CarrierUp up -> carrierSince.putIfAbsent(up.link(), t);
                     default -> {
                     }
                 }
@@ -83,9 +93,12 @@ class SeededInvariantsTest {
                 assertEquals(active, event.from(), where + "the change at " + t + " is not from the active link");
                 active = event.to();
             }
-            boolean down = active != null && !carrier.get(active);
+            boolean down = active != null && !carrierSince.containsKey(active);
             downFor = down ? (active.equals(before) ? downFor + 1 : 1) : 0;
             assertTrue(downFor <= limit, where + active + " has had no carrier for over " + limit + " ms at " + t);
+            boolean carrierLong = !carrierSince.isEmpty() && t - Collections.min(carrierSince.values()) > miimon;
+            noneFor = active == null && miimon > 0 && carrierLong ? noneFor + 1 : 0;
+            assertTrue(noneFor <= miimon, where + "no active link for over " + miimon + " ms at " + t);
         }
     }
 
