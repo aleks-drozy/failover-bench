@@ -701,3 +701,59 @@ Size: the first green version added 264 counted lines against the M7 budget of 2
 its 95. It was made leaner before committing (the second full demo run and one story assert dropped from `MainTest`,
 two result asserts merged into one stricter list assert) to 258 added lines, 3290 in all. With the budgets still to
 come (M8 120, the test engineer 140, the review fixes 100) the projection is 3650, under the 3700 cap.
+
+### M8. README and its drift tests (2026-11-23)
+
+Built to `docs/BUILD_PLAN.md` M8. New: `README.md`, and in package `bench` (next to `MainTest`, because
+`Main.run` is package-private) `ReadmeBlocksTest`, `ReadmeFirstScreenTest` and `FixturePathCaseTest`. No main code
+changed.
+
+- README order follows spec section 12. First screen: the title, the spec's first line word for word, the
+  `sample headline` block, the model line, "What this shows" as a list, and the spec's draft role line with an HTML
+  comment above it saying it is a draft for Alex to confirm before any push. Below: how to run, the scenario table,
+  the counts block, how it works, how the tests were checked, limits, next step, licence and sources.
+- Blocks: each sits between `<!-- <name>:start -->` and `<!-- <name>:end -->` lines (names `sample:headline`,
+  `sample:table` and `counts`) inside a `text` code fence. `ReadmeBlocksTest` runs `Main.run` with each command and
+  compares the printed text with the fenced text after normalising both: carriage returns dropped, back slashes made
+  forward slashes, and the 16 hex characters in `(log sha256 ...)` masked. Any other figure, including the line
+  counts, must match, so every later step that changes Java lines pastes a new `counts` block.
+- `ReadmeFirstScreenTest`: the README starts with `# Failover Bench`, a blank line and the spec's first line; that line
+  has none of the networking terms criterion 12 lists (whole words, any case); the first screen holds the model
+  sentence; the whole README has no number followed, within one word, by "test" or "tests", and no "tests run"; and
+  every prose sentence above the first `## ` heading has at most 25 words. Prose leaves out code fences, headings and
+  comment lines, and is split at blank lines, at list items and after `.`, `!` or `?`. A second test feeds the
+  splitter and both patterns hand-made text, so a check that finds nothing fails.
+- `FixturePathCaseTest`: the data paths the code names (`RulesCsv.FILE`, `SampleOutput.SCENARIOS`, the two
+  failback-trap files, `scenarios/pending`, `README.md`, the two files the demo scripts start) and every scenario
+  file named in `RULES.csv` equal their `toRealPath()` form relative to the repo root, letter case included. A
+  second test shows `rules/rules.csv` does not pass.
+- Timings: `evidence/timings.txt` does not exist yet, so "How to run" lists the commands without times, with an HTML
+  comment where the DevOps step adds them (demo median beside the `java Hello.java` baseline median).
+- Left out, because the part is not built yet: the seeded invariants wording of spec section 12 item 10 ("no
+  violation found in N seeded runs"), since `SeededInvariantsTest` is the test engineer's step. The test engineer
+  adds that line with N from its own run. The README names the cut parts (seed sweep, random-loss scenario) only as
+  cut, and does not name the `coverage` command, `--detail` or the longest outage.
+- Drift check by hand: with "23 packets" changed to "24" in the headline block and a test count and a long sentence
+  added to the first screen, `ReadmeBlocksTest` failed on the `sample headline` block and `ReadmeFirstScreenTest` on
+  the test count. The README was restored from a copy in `C:\scratch\failover-m8` and its hash compared.
+- The spec's grep checks for criteria 18 to 23 were run in Git Bash from a script in `C:\scratch\failover-m8`, deleted
+  afterwards so no pattern is stored. Each printed nothing, and `grep -c "<dependency>" pom.xml` printed 1.
+  `java tools\JavaCheck.java` exited 0.
+
+Runs:
+
+- `.\mvnw.cmd -B "-Dtest=ReadmeBlocksTest,ReadmeFirstScreenTest,FixturePathCaseTest" test`: BUILD SUCCESS,
+  `Tests run: 8, Failures: 0, Errors: 0, Skipped: 0`.
+- `.\mvnw.cmd -B verify`: BUILD SUCCESS, `Tests run: 183, Failures: 0, Errors: 0, Skipped: 1`, Maven's total time
+  44.091 s.
+- `.\demo.cmd replay failback-trap --seed 42`, run twice: both printed
+  `sha256 d6db11d5fcfcdeca9ca783ee568d73951c1d8f2515dbba3a52ab23f778784db0`.
+- `.\demo.cmd flakecheck`: 16 rows, each STABLE and seed-independent, then `READINESS READY`, exit 0.
+- `.\demo.cmd counts`: `Java lines (non-blank, non-comment, src/main plus src/test): 3416 in 68 files (cap 3700)`.
+
+Size: the first green version added 178 counted lines against the M8 budget of 120 (3468 in all), which with the
+240 lines still budgeted (the test engineer 140, the review fixes 100) would have passed the cap. It was made leaner
+before committing (one block reader with no list handling, one sentence splitter on a single pattern, the two README
+checks in one test, the README link scan dropped from `FixturePathCaseTest`) to 126 added lines, 3416 in all. That
+is 6 over the M8 budget; with the 240 still to come the projection is 3656, under the 3700 cap, so the stop rule
+does not trigger.

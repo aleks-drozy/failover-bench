@@ -1,0 +1,136 @@
+# Failover Bench
+
+Pulls the network cable in software: a simulated three-link gateway shows how fast traffic moves to another link, and any run replays exactly.
+
+<!-- sample:headline:start -->
+```text
+failback-trap: At the depot the wired uplink loses its cable, then gets it back with carrier but passes no traffic for 500 ms, and an up delay of 200 ms puts it back in use too soon.
+  T(MS)       WHAT HAPPENED                                                ACTIVE
+  1050        wired uplink loses its cable                                 eth0
+  1050-1090   5 packets lost: active link has no carrier, still in use     eth0
+  1100        traffic moves to cellular modem 1                            cell0
+  2030        wired uplink has its cable back, passes nothing until 2530   cell0
+  2300        traffic moves back to wired uplink                           eth0
+  2300-2520   23 packets lost: active link has carrier but passes nothing  eth0
+  lost to the trap: 23 with up delay 200 ms, 0 with up delay 600 ms   (whole run: 28 and 5)
+replay: demo replay failback-trap --seed 42   (log sha256 d6db11d5fcfcdeca)   (.\demo.cmd on Windows, ./demo.sh elsewhere)
+```
+<!-- sample:headline:end -->
+
+A model of the documented Linux bonding active-backup rules, not tested against a Linux kernel or real hardware.
+
+What this shows:
+
+- Test tooling: a simulator and a scenario harness.
+- Reliability testing of link failover.
+- Failures that replay exactly from a seed.
+- Scenario files that run as JUnit tests.
+- Test results in the JUnit XML format that Surefire writes.
+- Java and JUnit 5.
+
+<!-- Role line: a draft for Alex to confirm before any push. -->
+Commissioned by Alex. Researched, chosen, designed, written and tested by AI agents.
+
+## How to run
+
+From the repo root on Windows. Elsewhere use `./demo.sh` and `./mvnw` with the same arguments.
+
+```text
+.\demo.cmd
+.\demo.cmd replay failback-trap --seed 42
+.\demo.cmd flakecheck
+.\mvnw.cmd -B verify
+```
+
+- `.\demo.cmd` prints a header line, the headline above, the scenario table and a flakecheck summary.
+- `replay` prints the event log of one run, then its SHA-256. Run it twice and the hash is the same.
+- `flakecheck` runs every scenario three times with seed 42, then prints the readiness line.
+- `.\mvnw.cmd -B verify` compiles the code and runs the tests. Surefire writes the results as JUnit XML to `target/surefire-reports`.
+
+Also: `.\demo.cmd run <name> [--seed N]` prints one run's event log and whether each expectation was met, and `.\demo.cmd counts` and `.\demo.cmd sample headline|table` print the blocks in this README.
+
+Demo needs JDK 22 or newer. The build compiles at release level 21. The demo runs on the JDK source launcher, with no Maven and no network. The build uses the Maven Wrapper 3.3.4 running Maven 3.9.16, which downloads from Maven Central on its first run.
+
+<!-- Times: added from evidence/timings.txt once the clean-clone step writes it, the demo median beside the java Hello.java baseline median. -->
+
+## Scenarios
+
+Each file in `scenarios/` is one run: a story, two or three links, what happens to them and when, and what the run must show. This is `.\demo.cmd sample table`, every shipped scenario run with seed 42:
+
+<!-- sample:table:start -->
+```text
+SCENARIO                RULES        CHANGES  LOST MET
+all-down-first-up       R11 R13            3    95 7 of 7
+bouncing-link           R16                2     5 6 of 6
+clean-failover          R01                1     5 5 of 5
+depot-boot              R12                1     5 5 of 5
+downdelay-rounding      R04                1    25 5 of 5
+downdelay-wait          R03                1    25 6 of 6
+failback-always         R05 R07 R08        4     5 9 of 9
+failback-better-equal   R09                1     5 5 of 5
+failback-better-faster  R09                2     5 5 of 5
+failback-failure        R10                2    10 6 of 6
+failback-trap-fixed     R15                2     5 5 of 5
+failback-trap           R15                2    28 6 of 6
+monitoring-off          R02                0   195 5 of 5
+silent-link             R17                0   200 5 of 5
+updelay-rounding        R06                2     5 5 of 5
+waiting-links-reuse     R14                1     5 5 of 5
+```
+<!-- sample:table:end -->
+
+RULES are the rows of [rules/RULES.csv](rules/RULES.csv) that name the scenario. CHANGES counts changes of the active link, LOST the probe packets lost (one is sent every 10 ms) and MET the expectations met. On the run made for this README, `.\demo.cmd flakecheck` ended with `READINESS READY`.
+
+## Numbers
+
+From `.\demo.cmd counts`. Java lines leave out blank lines and comment lines, and the cap is this project's size limit.
+
+<!-- counts:start -->
+```text
+Java lines (non-blank, non-comment, src/main plus src/test): 3416 in 68 files (cap 3700)
+Longest line: 120 characters at src/main/java/bench/Main.java:142 (limit 120)
+Largest class: 167 lines in src/test/java/bench/bond/MiiMonitorTest.java (limit 200)
+Scenario files (pending/ not counted): 16 with 90 expectations
+```
+<!-- counts:end -->
+
+## How it works
+
+**The virtual clock.** `Simulation` keeps one queue of events, ordered by time, then by phase (scenario injections, then the link monitor's poll, then the probe packet), then by the order they were added. There are no threads and no sleeps, main code reads no wall clock (`DeterminismRulesTest` checks this), and the only source of randomness is one `java.util.Random` made from the run's seed.
+
+**The Gateway boundary.** The harness drives the system under test only through the `Gateway` interface: start it, inject a change, ask which link is active, send one probe packet. `BondingGateway` is its one implementation. A scenario's expectations can only refer to what this interface shows: the active link and what happened to each packet.
+
+**The rules and the model choices.** [rules/RULES.csv](rules/RULES.csv) restates the active-backup rules of the Linux bonding HOWTO in this repo's own words, R01 to R18, each with the option or section it comes from. Where the HOWTO leaves something open, such as when the monitor polls or what runs first within one millisecond, the model makes a choice, and [ASSUMPTIONS.md](ASSUMPTIONS.md) lists each one as a model choice not stated in the HOWTO.
+
+**Scenario files as tests.** [SCENARIO_FORMAT.md](SCENARIO_FORMAT.md) describes the plain text format. `ScenarioFactoryTest` turns every `expect` line of every shipped scenario into its own named JUnit test, so a new scenario file adds tests with no Java change.
+
+**Replay and flakecheck.** Each run keeps an event log: every injection, every change in what the monitor sees, every change of the active link, every lost packet, then a summary line. Its SHA-256 is taken over those lines in memory, not over a file, so the line endings of a checkout do not change it. `ReplayDeterminismTest` runs every scenario twice in one JVM, `CrossJvmReplayTest` runs `replay` in a second JVM, and `GoldenHashTest` pins the `failback-trap` hash for seed 42. `flakecheck` runs every scenario three times with the same seed: a different event log makes a scenario FLAKY (a determinism bug), and an expectation not met makes it FAILING. It guards the harness's own determinism. It does not detect real-world flakiness. The approach follows FoundationDB's simulation testing, where a deterministic run in one thread can be repeated exactly. A failing run is replayed, not rerun until it passes.
+
+## How the tests were checked
+
+- Each rule has a contrast. [rules/RULES.csv](rules/RULES.csv) names the scenarios for each rule and says what one of them would show if the rule were ignored, usually by pointing at a paired scenario, such as `failback-trap` (up delay 200 ms) against `failback-trap-fixed` (600 ms). `CoverageTest` fails if a rule names no scenario or has no contrast, or if a shipped scenario is named by no rule.
+- The expected outcomes in `scenarios/` were written by a separate agent from the HOWTO and the model choices, in a folder without the code. Its working for each expectation is in [oracle/NOTES.md](oracle/NOTES.md).
+- When the model and an expected outcome disagree, the expectation is not edited to make a test pass. The disagreement and how it was settled go in the disagreement log in [DECISIONS.md](DECISIONS.md).
+- Each of the rules R01 to R17 also has a unit test on hand-built link states, named after the HOWTO option or section it restates.
+
+## Limits
+
+- A model of the documented rules, not a kernel: nothing here has run against Linux, a switch or a modem.
+- Active-backup mode and the MII monitor only. No ARP monitor, and no 802.3ad (LACP) or any other bonding mode.
+- Virtual time leaves out interrupts, driver and NIC timing.
+- Built and run on JDK 26 only, on Windows 11.
+- The GitHub Actions workflow in `.github/workflows/ci.yml` has not been run.
+- Cut for size: the sweep over many seeds and the scenario with random loss. `flakecheck` makes same-seed runs only, and no shipped scenario uses random loss, although the format and the model support it.
+- R18, a change of `primary_reselect` while running, is left as a hand-written extension: the model stores the new policy without choosing again, and its test is disabled.
+
+## Next step
+
+Run the same scenario files against a Linux bond in network namespaces under netem, as a second `Gateway` implementation. Not built.
+
+## Licence and sources
+
+MIT, see [LICENSE](LICENSE).
+
+- Linux Ethernet Bonding Driver HOWTO, https://www.kernel.org/doc/html/latest/networking/bonding.html, as read on 2026-11-22. Cited by its option entries `miimon`, `downdelay`, `updelay`, `primary` and `primary_reselect`, and by sections 7.3 (MII Monitor Operation) and 13.1 (Link Establishment and Failover Delays). Its text is GPL-2.0 and is not copied here: the rules are restated in this repo's own words.
+- FoundationDB, Simulation and Testing, https://apple.github.io/foundationdb/testing.html: a deterministic simulation in one thread lets a simulated run be repeated exactly.
+- Maven Surefire, Rerun failing tests, https://maven.apache.org/surefire/maven-surefire-plugin/examples/rerun-failing-tests.html: the words flaky and failing. A test that fails and then passes on a rerun is counted as flaky, and the build still succeeds.
