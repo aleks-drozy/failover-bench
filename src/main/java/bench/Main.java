@@ -4,19 +4,25 @@ import java.io.PrintStream;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.function.Function;
+import bench.check.FlakeReport;
+import bench.check.Flakecheck;
+import bench.gateway.Gateway;
 import bench.report.Counts;
 import bench.run.ExpectationResult;
 import bench.run.RunResult;
 import bench.run.Runner;
 import bench.scenario.Scenario;
 import bench.scenario.ScenarioException;
+import bench.scenario.ScenarioLoader;
 import bench.scenario.ScenarioParser;
 
 /** Command line entry point. The demo scripts start this file with the JDK source launcher. */
 public final class Main {
 
     static final String DEMO_LINE = "Failover Bench skeleton: build and demo wiring only, no scenarios yet.";
-    static final String USAGE = "usage: [demo] | counts | run <name> [--seed N] | replay <name> --seed N";
+    static final String USAGE = "usage: [demo] | counts | run <name> [--seed N] | replay <name> --seed N"
+            + " | flakecheck [--runs K]";
     static final long DEFAULT_SEED = 42;
 
     private Main() {
@@ -42,8 +48,34 @@ public final class Main {
         if (args[0].equals("run") || args[0].equals("replay")) {
             return scenarioCommand(args, out);
         }
+        if (args[0].equals("flakecheck")) {
+            return flakecheck(args, Runner::bondingGateway, out);
+        }
         out.println(USAGE);
         return 2;
+    }
+
+    /**
+     * flakecheck [--runs K], K from 2 (default 3): every shipped scenario K times with seed 42; exit 1 when NOT
+     * READY, 2 for bad usage or a scenario file problem. The gateway factory is a parameter, so a test can pass a
+     * double.
+     */
+    static int flakecheck(String[] args, Function<Scenario, Gateway> gateways, PrintStream out) {
+        boolean withRuns = args.length == 3 && args[1].equals("--runs") && args[2].matches("[0-9]{1,3}");
+        int runs = withRuns ? Integer.parseInt(args[2]) : 3;
+        if (!(args.length == 1 || withRuns) || runs < 2) {
+            out.println(USAGE);
+            return 2;
+        }
+        FlakeReport report;
+        try {
+            report = Flakecheck.run(ScenarioLoader.load(Path.of("scenarios")), runs, gateways);
+        } catch (ScenarioException | UncheckedIOException e) {
+            out.println("flakecheck: " + e.getMessage().replace('\\', '/'));
+            return 2;
+        }
+        report.lines().forEach(out::println);
+        return report.ready() ? 0 : 1;
     }
 
     /** run name [--seed N] and replay name --seed N. A name is lower-case letters, digits and hyphens only. */

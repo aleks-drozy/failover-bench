@@ -588,3 +588,56 @@ After the cut:
   builder whose first green version is over its budget makes it leaner before committing. With the cut order used
   up, any further room comes from leaner code or from more of item 5 (the `RunnerTest` tests kept above), never from
   the list spec section 16 says is never cut.
+
+### M6. Flakecheck and coverage checks (2026-11-23)
+
+Built to `docs/BUILD_PLAN.md` M6 as rewritten at the checkpoint (no seed sweep, no `coverage` command, no
+`CoverageTable`). Public in `bench.check`: `FlakeStatus`, `FlakeRow`, `FlakeReport` with `ready()` and `lines()` (the
+report as printed, so `Main` and M7's demo summary share one wording), and `Flakecheck.run(List<Scenario>, int
+sameSeedRuns, Function<Scenario, Gateway>)` with the constants `SEED` (42) and `DETERMINISM_BUG`. In `bench.report`:
+`RulesCsv` with `FILE` and `rows(Path)`.
+
+- Status: each scenario runs once, then `sameSeedRuns - 1` more times, all at seed 42. A hash that differs from the
+  first run's makes the row FLAKY with the reason "same seed, different event log: a determinism bug". Otherwise the
+  row is FAILING when the first run missed an expectation: the expectations are checked from the logged link changes
+  and lost count, so runs with the same log have the same results. The FAILING reason is "an expectation is not met
+  (demo run <name> lists it)", pointing at the command that prints every expectation's result rather than repeating
+  one. A STABLE row's reason is empty. `minLost` and `maxLost` are over all the runs.
+- Seed label: each printed row ends with "randomness no: seed-independent" or, for a `randomness yes` scenario (none
+  ships now), "randomness yes: same-seed runs only, the seed sweep is not built". The first three lines say how many
+  runs at which seed, that it guards the harness's own determinism (same seed, same event log), and that it does not
+  detect real-world flakiness and runs no seed sweep. NOT READY is followed by one line per FAILING or FLAKY row with
+  its status, reason and `replay: demo replay <name> --seed 42`.
+- `Main`: `flakecheck [--runs K]`, K one to three digits and at least 2 (one run has nothing to compare), default 3.
+  Exit 0 READY, 1 NOT READY, 2 for bad usage or a scenario file problem (message printed, as `run` does). The usage
+  line gains `flakecheck [--runs K]` and names no `coverage` and no `--seeds`. The package-private
+  `Main.flakecheck(args, gateways, out)` takes the gateway factory, so the test engineer's unstable double can show
+  exit 1 through `Main`. For the same reason `FlakecheckTest` sits in package `bench`, next to `MainTest`.
+- `RulesCsv.rows` skips the header line and splits each row at commas outside double quotes, then drops the quotes
+  (the file has no quote inside a field). It replaces `CoverageTest`'s own split; `CoverageTest` still reads the raw
+  lines for the header and the statement-quoting check, and its six-fields check passes on every row.
+- `CoverageTest`: the coverage checks the old class comment left for `CoverageTable` are now in `CoverageTest`, since
+  that class was cut. One new test: every row names at least one scenario file that exists and has a non-empty
+  contrast; only R18 names a file under `scenarios/pending/`; every shipped scenario (the loader's list, so not
+  pending) is named by a row. R18 is held to the scenario and contrast checks as well, which is stricter than the
+  plan's "every row other than R18"; it passes because R18 names `pending/runtime-reselect-change` and has a
+  contrast. In the first test two one-use variables were folded into their asserts; the asserts are unchanged.
+- No oracle file was edited and no expectation disagreed, so nothing goes to the disagreement log. Left for the test
+  engineer, as the plan says: the unstable `Gateway` double (FLAKY, NOT READY, exit 1) and the wrong-expectation
+  scenario in `src/test/scenarios/` (FAILING).
+
+Runs:
+
+- `.\mvnw.cmd -B verify`: BUILD SUCCESS, `Tests run: 173, Failures: 0, Errors: 0, Skipped: 1`, Maven's total time
+  38.329 s. `FlakecheckTest` ran 2 tests and `CoverageTest` 2.
+- `.\demo.cmd flakecheck`: 16 rows, each STABLE and seed-independent, then `READINESS READY`, exit 0.
+  `.\demo.cmd flakecheck --runs 1` prints the usage line and exits 2.
+- `.\demo.cmd counts`: `Java lines (non-blank, non-comment, src/main plus src/test): 3032 in 61 files (cap 3700)`.
+
+Size: the first green version added 246 counted lines against the M6 budget of 150 (3099 in all). It was made leaner
+before committing (`ready()` as one `allMatch`, the FAILING reason pointing at `run`, a shorter field split, fewer and
+merged tests, one shared line formatter) to 179 added lines, 3032 in all. That is 29 over the M6 budget and over the
+3003 the M6 brief names. With the budgets still to come (M7 260, M8 120, the test engineer 140, the review fixes 100,
+together 620) the projection is 3652, under the 3700 cap, so the stop rule does not trigger. The further cuts found
+would each drop behaviour (exit 2 for a scenario file problem in `flakecheck`, the usage checks in `FlakecheckTest`,
+or an unchecked reader that M7 would then wrap), so they are left to the manager.

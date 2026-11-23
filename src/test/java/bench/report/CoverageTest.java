@@ -4,6 +4,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import bench.scenario.Scenario;
+import bench.scenario.ScenarioLoader;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -13,52 +15,52 @@ import java.util.List;
 import java.util.Locale;
 import org.junit.jupiter.api.Test;
 
-/**
- * Checks rules/RULES.csv. This first part checks the columns the manager writes before the oracle step. The checks
- * that every rule has a scenario and a contrast, and that every scenario names a rule, come with CoverageTable.
- */
+/** Checks rules/RULES.csv through RulesCsv: the columns the manager wrote, and the oracle step's coverage. */
 class CoverageTest {
 
     static final String HEADER = "id,howto_ref,statement,scenarios,contrast,status";
     static final List<String> CITED = List.of("option miimon", "option downdelay", "option updelay",
             "option primary", "section 7.3", "section 13.1");
 
+    private final List<List<String>> rows = RulesCsv.rows(RulesCsv.FILE);
+
     @Test
     void rulesFileHasOneRowPerRuleInOrderWithReferenceStatementAndStatus() throws IOException {
-        List<String> lines = Files.readAllLines(Path.of("rules", "RULES.csv"), StandardCharsets.UTF_8);
+        List<String> lines = Files.readAllLines(RulesCsv.FILE, StandardCharsets.UTF_8);
         assertEquals(HEADER, lines.get(0));
-        assertEquals(19, lines.size(), "a header and rows R01 to R18");
-        for (int i = 1; i < lines.size(); i++) {
-            String id = String.format(Locale.ROOT, "R%02d", i);
-            List<String> fields = fields(lines.get(i));
-            assertEquals(6, fields.size(), id + ": " + lines.get(i));
+        assertEquals(18, rows.size(), "rows R01 to R18");
+        for (int i = 0; i < rows.size(); i++) {
+            String id = String.format(Locale.ROOT, "R%02d", i + 1);
+            List<String> fields = rows.get(i);
+            assertEquals(6, fields.size(), id + ": " + lines.get(i + 1));
             assertEquals(id, fields.get(0));
-            String ref = fields.get(1);
-            assertTrue(CITED.stream().anyMatch(ref::startsWith), id + " cites " + ref);
+            assertTrue(CITED.stream().anyMatch(fields.get(1)::startsWith), id + " cites " + fields.get(1));
             assertFalse(fields.get(2).isBlank(), id + " has no statement");
-            assertTrue(lines.get(i).contains(",\"" + fields.get(2) + "\","), id + " statement is not quoted");
-            String status = id.equals("R18") ? "PENDING_HAND_WRITTEN" : "MODELLED";
-            assertEquals(status, fields.get(5), id + " status");
+            assertTrue(lines.get(i + 1).contains(",\"" + fields.get(2) + "\","), id + " statement is not quoted");
+            assertEquals(id.equals("R18") ? "PENDING_HAND_WRITTEN" : "MODELLED", fields.get(5), id + " status");
         }
     }
 
-    /** Splits one line. A field in double quotes may hold commas; no field holds a double quote. */
-    static List<String> fields(String line) {
-        List<String> fields = new ArrayList<>();
-        StringBuilder field = new StringBuilder();
-        boolean quoted = false;
-        for (int i = 0; i < line.length(); i++) {
-            char c = line.charAt(i);
-            if (c == '"') {
-                quoted = !quoted;
-            } else if (c == ',' && !quoted) {
-                fields.add(field.toString());
-                field.setLength(0);
-            } else {
-                field.append(c);
+    /**
+     * Every rule names at least one scenario file that exists and has a contrast (R18 too, with its file in
+     * scenarios/pending/ and no other rule's there), and every shipped scenario is named by a rule. The files a
+     * rule names must exist in scenarios/, so the folder cannot be empty when this passes.
+     */
+    @Test
+    void everyRuleNamesExistingScenariosWithAContrastAndEveryShippedScenarioIsNamed() {
+        List<String> named = new ArrayList<>();
+        for (List<String> row : rows) {
+            String id = row.get(0);
+            assertFalse(row.get(3).isBlank(), id + " names no scenario");
+            assertFalse(row.get(4).isBlank(), id + " has no contrast");
+            for (String name : row.get(3).split(" ")) {
+                assertEquals(id.equals("R18"), name.startsWith("pending/"), id + " names " + name);
+                assertTrue(Files.isRegularFile(Path.of("scenarios", name + ".txt")), id + " names missing " + name);
+                named.add(name);
             }
         }
-        fields.add(field.toString());
-        return fields;
+        for (Scenario scenario : ScenarioLoader.load(Path.of("scenarios"))) {
+            assertTrue(named.contains(scenario.name()), scenario.name() + " is named by no rule in RULES.csv");
+        }
     }
 }
