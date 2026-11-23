@@ -27,6 +27,13 @@ public record FlakeReport(List<FlakeRow> rows, int sameSeedRuns) {
             lines.add(row.scenario() + " " + row.status() + ", lost min " + row.minLost() + " max " + row.maxLost()
                     + ", " + seeds);
         }
+        lines.addAll(readiness());
+        return lines;
+    }
+
+    /** The readiness line, then the reason and replay command of each row that is not STABLE. */
+    public List<String> readiness() {
+        List<String> lines = new ArrayList<>();
         lines.add(ready() ? "READINESS READY" : "READINESS NOT READY");
         for (FlakeRow row : rows) {
             if (row.status() != FlakeStatus.STABLE) {

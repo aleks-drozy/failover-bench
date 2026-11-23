@@ -5,10 +5,12 @@ import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.function.Function;
+import java.util.function.Supplier;
 import bench.check.FlakeReport;
 import bench.check.Flakecheck;
 import bench.gateway.Gateway;
 import bench.report.Counts;
+import bench.report.SampleOutput;
 import bench.run.ExpectationResult;
 import bench.run.RunResult;
 import bench.run.Runner;
@@ -20,9 +22,8 @@ import bench.scenario.ScenarioParser;
 /** Command line entry point. The demo scripts start this file with the JDK source launcher. */
 public final class Main {
 
-    static final String DEMO_LINE = "Failover Bench skeleton: build and demo wiring only, no scenarios yet.";
-    static final String USAGE = "usage: [demo] | counts | run <name> [--seed N] | replay <name> --seed N"
-            + " | flakecheck [--runs K]";
+    static final String USAGE = "usage: [demo] | run <name> [--seed N] | replay <name> --seed N"
+            + " | flakecheck [--runs K] | counts | sample headline|table";
     static final long DEFAULT_SEED = 42;
 
     private Main() {
@@ -38,12 +39,17 @@ public final class Main {
 
     /** Runs one command and returns the exit code: 0 success, 1 failed check, 2 bad usage. No arguments is demo. */
     static int run(String[] args, PrintStream out) {
-        if (args.length == 0 || args[0].equals("demo")) {
-            out.println(DEMO_LINE);
-            return 0;
+        if (args.length == 0 || (args.length == 1 && args[0].equals("demo"))) {
+            return demo(out);
         }
-        if (args[0].equals("counts")) {
-            return counts(out);
+        if (args.length == 1 && args[0].equals("counts")) {
+            return print("counts", Counts::block, out);
+        }
+        if (args.length == 2 && args[0].equals("sample") && args[1].equals("headline")) {
+            return print("sample", SampleOutput::headline, out);
+        }
+        if (args.length == 2 && args[0].equals("sample") && args[1].equals("table")) {
+            return print("sample", SampleOutput::table, out);
         }
         if (args[0].equals("run") || args[0].equals("replay")) {
             return scenarioCommand(args, out);
@@ -130,13 +136,26 @@ public final class Main {
         return result.allMet() ? 0 : 1;
     }
 
-    private static int counts(PrintStream out) {
+    /** Spec section 10, parts 1 to 6. Exit 1 when the flakecheck is NOT READY, 2 for a scenario file problem. */
+    private static int demo(PrintStream out) {
         try {
-            out.print(Counts.block());
+            FlakeReport report = Flakecheck.run(ScenarioLoader.load(SampleOutput.SCENARIOS), 3, Runner::bondingGateway);
+            out.print(SampleOutput.demo(report));
+            return report.ready() ? 0 : 1;
+        } catch (ScenarioException | UncheckedIOException e) {
+            out.println("demo: " + e.getMessage().replace('\\', '/'));
+            return 2;
+        }
+    }
+
+    /** Prints text built from the repo's files; a missing or broken file prints its message and exits 2. */
+    private static int print(String command, Supplier<String> text, PrintStream out) {
+        try {
+            out.print(text.get());
             return 0;
-        } catch (UncheckedIOException e) {
-            out.println("counts: " + e.getMessage().replace('\\', '/') + " (run it from the repo root)");
-            return 1;
+        } catch (ScenarioException | UncheckedIOException e) {
+            out.println(command + ": " + e.getMessage().replace('\\', '/'));
+            return 2;
         }
     }
 }

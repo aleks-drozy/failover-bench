@@ -641,3 +641,63 @@ merged tests, one shared line formatter) to 179 added lines, 3032 in all. That i
 together 620) the projection is 3652, under the 3700 cap, so the stop rule does not trigger. The further cuts found
 would each drop behaviour (exit 2 for a scenario file problem in `flakecheck`, the usage checks in `FlakecheckTest`,
 or an unchecked reader that M7 would then wrap), so they are left to the manager.
+
+### M7. Report, demo and full command line (2026-11-23)
+
+Built to `docs/BUILD_PLAN.md` M7 as rewritten at the checkpoint (no `--detail`, no `TimelinePrinter.detail`, no
+longest-outage column, no `TimelinePrinterTest`). Public in `bench.report`: `TimelinePrinter.plain(Scenario,
+RunResult)`, `ScenarioTable.format(List<RunResult>)`, `SampleOutput` with `HEADER`, `SCENARIOS`, `headline()`,
+`table()` and `demo(FlakeReport)`, and a fourth line in `Counts.block()`. In `bench.check`, `FlakeReport.readiness()`
+(the readiness line and each non-STABLE row's reason and replay command) was split out of `lines()`, which now calls
+it, so `flakecheck` and the demo print the same readiness wording.
+
+- `sample headline` is demo parts 2 to 4: the `failback-trap` story and plain timeline, the contrast line and the
+  replay line. The replay line is in it because spec section 12 puts "a failover timeline and a replay command" on
+  the README first screen and criterion 12 normalises "the hash suffix" in the README blocks. `sample table` is the
+  scenario table only. The demo is `HEADER`, `headline()`, `table()`, then the flakecheck summary and readiness.
+- Timeline rows: each injection (from the scenario, in the link labels' words), each link change and each loss run
+  (from the run), sorted by time, then by the run's phase order (injections, polls, packets), so a loss run that
+  starts at a change's time comes after it. The ACTIVE column is the link in use after the row. `RunResult` has no
+  first-active field and spec section 6 was left as it is, so the link in use before the first change is that
+  change's `from`; with no change at all, a fresh `BondingGateway` is started on a new `Simulation` and its first
+  choice is read (ASSUMPTIONS 8). A change says "traffic moves back to" when the link was in use earlier in the run.
+  A carrier-up with a warm-up says "passes nothing until" the carrier-up time plus the warm-up. Loss reasons in plain
+  words: `NO_ACTIVE_LINK` "no link is in use", `CARRIER_DOWN` "active link has no carrier, still in use",
+  `NOT_PASSING` "active link has carrier but passes nothing" (warm-up or silence, so no "yet"), `RANDOM_LOSS`
+  "random loss on the active link".
+- Contrast line: the packets of each run's `NOT_PASSING` loss runs, the `updelay` option as written in each file,
+  and each run's whole lost count in brackets. Every figure is printed from the two runs, so the longer up delay
+  shows 0 only because its run lost 0 packets with that reason.
+- Scenario table: rule ids are the ids of `rules/RULES.csv` rows (through `RulesCsv`) whose scenarios column, split
+  at spaces, holds the scenario name; expectations met are printed "k of n".
+- `Main`: no arguments or `demo` runs the demo (exit 0 READY, 1 NOT READY, 2 for a scenario file problem);
+  `counts`, `sample headline` and `sample table` share one helper that prints the message and exits 2 when a file
+  is missing or broken (the old `counts` exited 1 for a missing `src` and added "run it from the repo root"; with
+  the scenario count in the block it can now meet a parse problem too, so it follows the spec's 2). Extra arguments
+  after `demo`, `counts` or `sample` are bad usage, exit 2; before, `demo x` and `counts x` ran. `run`, `replay` and
+  `flakecheck` are unchanged. The skeleton's one-line demo text and its two tests are gone.
+- `Counts` fourth line: `Scenario files (pending/ not counted): <files> with <expectations> expectations`, through
+  `ScenarioLoader`. `CountsTest` checks it against its own count of `expect ` lines in the raw files, not through the
+  parser.
+- Tests: `MainTest` rewritten at 95 counted lines (demo line 1 holds the model sentence, the timeline, contrast,
+  replay and table header lines in order with spaces collapsed, two table rows and `READINESS READY`; `counts` and
+  `sample` print exactly `Counts.block()`, `headline()` and `table()`; the replay hash line; `run` exit 0 and 1; eight
+  bad usages and a parse error exit 2). The `demo` word is run by `AsciiOutputTest` (exit 0, ASCII), so `MainTest`
+  does not run the whole demo twice. `AsciiOutputTest` checks the UTF-8 bytes of `demo`, `sample headline`, `sample
+  table` and `counts`.
+- No oracle file was edited and no expectation disagreed, so nothing goes to the disagreement log.
+
+Runs:
+
+- `.\mvnw.cmd -B verify`: BUILD SUCCESS, `Tests run: 175, Failures: 0, Errors: 0, Skipped: 1`, Maven's total time
+  57.841 s. `ScenarioFactoryTest` ran 90, `AsciiOutputTest` 4, `MainTest` 5.
+- `.\demo.cmd`: exit 0, first line the header with the model sentence, last line `READINESS READY`; the replay line
+  shows `d6db11d5fcfcdeca`, the start of the pinned golden hash.
+- `.\demo.cmd counts`: `Java lines (non-blank, non-comment, src/main plus src/test): 3290 in 65 files (cap 3700)`,
+  longest line 120 characters, largest class 167 lines, and `Scenario files (pending/ not counted): 16 with 90
+  expectations`, equal to the 90 dynamic tests of `ScenarioFactoryTest` (criterion 8).
+
+Size: the first green version added 264 counted lines against the M7 budget of 260, with `MainTest` at 101 against
+its 95. It was made leaner before committing (the second full demo run and one story assert dropped from `MainTest`,
+two result asserts merged into one stricter list assert) to 258 added lines, 3290 in all. With the budgets still to
+come (M8 120, the test engineer 140, the review fixes 100) the projection is 3650, under the 3700 cap.

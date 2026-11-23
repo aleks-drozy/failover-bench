@@ -1,6 +1,9 @@
 package bench.report;
 
+import bench.scenario.Scenario;
+import bench.scenario.ScenarioLoader;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Locale;
 
 /** The numbers block printed by the counts command. Every figure is computed when it is called. */
@@ -27,6 +30,14 @@ public final class Counts {
         sb.append('\n');
         sb.append(String.format(Locale.ROOT, "Largest class: %d lines in %s (limit %d)",
                 t.largestClass(), t.largestClassFile(), LineCounter.MAX_CLASS_LINES));
+        sb.append('\n');
+        List<Scenario> shipped = ScenarioLoader.load(repoRoot.resolve("scenarios"));
+        int expectations = 0;
+        for (Scenario scenario : shipped) {
+            expectations += scenario.expectations().size();
+        }
+        sb.append(String.format(Locale.ROOT, "Scenario files (pending/ not counted): %d with %d expectations",
+                shipped.size(), expectations));
         sb.append('\n');
         return sb.toString();
     }
