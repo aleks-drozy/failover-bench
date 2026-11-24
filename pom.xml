@@ -8,7 +8,7 @@
   <artifactId>failover-bench</artifactId>
   <version>1.0.0</version>
   <packaging>jar</packaging>
-  <name>EU261 Rules Engine</name>
+  <name>Failover Bench</name>
 
   <properties>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
