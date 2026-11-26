@@ -1,6 +1,6 @@
 failover-bench: clean-clone rehearsal and demo timings
 
-Run on 2026-11-23 by the AI agent that ran the DevOps step (round 2 plan section (d) step 9). Written with an
+Run on 2026-11-23 by the AI agent that ran the DevOps step (plan section (d) step 9). Written with an
 editor as UTF-8, not by shell redirection. Every figure below was printed by a command run in this rehearsal.
 
 Machine: Windows 11 Home 10.0.26200, JDK 26.0.1, Git 2.54.0.windows.1 with core.autocrlf true (set in the

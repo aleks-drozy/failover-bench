@@ -1,6 +1,6 @@
 failover-bench: acceptance check against build spec section 9
 
-Run on 2026-11-23 by the AI agent that ran the acceptance step (round 2 plan section (d) step 11). Written with an
+Run on 2026-11-23 by the AI agent that ran the acceptance step (plan section (d) step 11). Written with an
 editor as UTF-8, not by shell redirection. Every figure below was printed by a command run in this step, except the
 demo timing protocol figures under criterion 2, which are taken from evidence/timings.txt as the plan says for
 this step.
@@ -157,8 +157,8 @@ at the checkpoint", and named in spec section 9 as tied to the cut order).
    914ca1d) and the disagreement log.
 
 25 PASS
-   The cheat sheet exists in the vault, outside this repo, at the path spec section 13 names. It has the vault
-   frontmatter (project, type, status, updated), an H1 and a Last updated line, and a heading for each of the
+   The cheat sheet exists outside this repo, at the path spec section 13 names. It has the frontmatter of its
+   store (project, type, status, updated), an H1 and a Last updated line, and a heading for each of the
    nine items in spec section 13.
 
 Not covered by any criterion here: the workflow file has never run, and nothing in this step ran on Linux.

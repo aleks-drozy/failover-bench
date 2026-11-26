@@ -968,7 +968,7 @@ Size: `.\demo.cmd counts` printed 3589 before this step and 3667 after it (cap 3
 - H7 (minor), timings placeholder: declined here. `evidence/timings.txt` is written by the DevOps step (plan step
   9), and the demo median and baseline median go into "How to run" from that file only.
 - H8 (minor), `pom.xml` `<name>`: same as C13, declined pending the orchestrator.
-- H9 (minor), commit authorship: declined. No agent rewrites history. For the morning report: every commit names
+- H9 (minor), commit authorship: declined. No agent rewrites history. Raised for Alex: every commit names
   Alex as author and committer with the agent as a co-author trailer; he decides before any push whether that
   stands with the role line or whether later agent commits use their own author identity.
 - H10 (minor), the `@Disabled` text points at the cheat sheet: declined, because spec section 11 sets that text
@@ -1129,3 +1129,22 @@ Runs:
   names a file the repo does not hold sends the reader nowhere. Both are comment-only edits. Each comment keeps its
   number of lines and every line stays under 120 characters, and comment lines are not counted, so `.\demo.cmd
   counts` prints the same figures and every other line of both files stays where it was.
+
+### P2. Wording that pointed at the private notes (2026-11-26)
+
+- The publish wording check (the patterns typed on the command line only, never written into the repo) was run
+  over every tracked file. Apart from the build plan (P1), it found four places, each changed here:
+  1. `evidence/acceptance.txt` line 3 and `evidence/timings.txt` line 3 named the private plan file of the build.
+     They now read "plan section (d) step 11" and "plan section (d) step 9", like the other plan step references
+     in this file.
+  2. `evidence/acceptance.txt` criterion 25 named the private notes store that holds the cheat sheet, twice. It now
+     says the cheat sheet exists outside this repo, at the path spec section 13 names, with the frontmatter of its
+     store, an H1 and a Last updated line. The recorded result, PASS, is unchanged.
+  3. H9 under "Honesty review" addressed its note to a report of the build run. It now reads "Raised for Alex".
+- Every other match is an ordinary word and is left as it is: "applied" and "apply" in their usual sense ("Cut order
+  applied at the checkpoint", "the policy is not applied"), "plan" for the build plan, and the "test plan" of
+  `oracle/NOTES.md`, which is the oracle's own record and is not edited.
+- Left as recorded: H10 and the docs step entry name the cheat sheet, and acceptance criterion 22 records the
+  `git ls-files` command that checked no cheat sheet file is in the repo. Each says the cheat sheet is not in the
+  repo, which is still true. The disabled test's text is P3.
+- Kept, with Alex to decide: the role line of the README and the HTML comment above it that marks it a draft.
