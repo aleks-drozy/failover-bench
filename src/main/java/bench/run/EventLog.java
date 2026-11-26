@@ -11,8 +11,8 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * The event log of one run, kept in memory, one line per event in the order the events run (docs/BUILD_PLAN.md,
- * M5): the first choice of active link at t=0, injections, model notes, active link changes, lost packets, then one
+ * The event log of one run, kept in memory, one line per event in the order the events run. The lines are
+ * the first choice of active link at t=0, injections, model notes, active link changes, lost packets, then one
  * summary line. Fields are joined by single spaces and times are whole milliseconds. It listens to the gateway for
  * notes and changes.
  */

@@ -271,10 +271,10 @@ the text relied on and which side changed (spec section 8 step 5).
 
 ### S3. Modules, and one spec signature changed (2026-11-22)
 
-- `docs/BUILD_PLAN.md` splits the rest of the spec into eight modules (M1 to M8) in dependency order, each with
-  a line budget and the acceptance criteria it serves. The size checkpoint of plan step 5 runs after M5, when
-  the selector, monitor, runner and parser are green. Line count before M1, from `.\demo.cmd counts`: 415 in 8
-  files (cap 3700).
+- The build plan (in the repo then, kept outside it since the publish-readiness pass) splits the rest of the spec
+  into eight modules (M1 to M8) in dependency order, each with a line budget and the acceptance criteria it
+  serves. The size checkpoint of plan step 5 runs after M5, when the selector, monitor, runner and parser are
+  green. Line count before M1, from `.\demo.cmd counts`: 415 in 8 files (cap 3700).
 - `Runner.run` and `Flakecheck.run` take a `Function<Scenario, Gateway>` where spec section 6 has a
   `Supplier<Gateway>`. `Flakecheck.run` gets one factory for every scenario, and `Gateway.start(Simulation,
   GatewayListener)` carries no links or options, so a supplier could not build a gateway for each scenario's
@@ -286,7 +286,7 @@ the text relied on and which side changed (spec section 8 step 5).
 
 ### M1. Simulation, shared types, determinism and structure tests (2026-11-22)
 
-Built to `docs/BUILD_PLAN.md` M1. The spec section 6 signatures are unchanged.
+Built to M1 of the build plan (kept outside this repo). The spec section 6 signatures are unchanged.
 
 - `Simulation`: "in the past" means before the last event run, in (time, phase) order. While a `POLL` event at
   t runs, scheduling `INJECT` at t throws, and `POLL` or `PACKET` at t is allowed and runs after it. After
@@ -313,8 +313,8 @@ Built to `docs/BUILD_PLAN.md` M1. The spec section 6 signatures are unchanged.
 
 ### M2. Scenario parser (2026-11-22)
 
-Built to `docs/BUILD_PLAN.md` M2. The spec section 6 signatures are unchanged. Public: `Scenario`,
-`TimedInjection`, `Expectation` (its five records nested, as `Injection` does), `ScenarioException`,
+Built to M2 of the build plan (kept outside this repo). The spec section 6 signatures are unchanged. Public:
+`Scenario`, `TimedInjection`, `Expectation` (its five records nested, as `Injection` does), `ScenarioException`,
 `ScenarioParser.parse(Path)` and `ScenarioLoader.load(Path folder)`, the loader the plan asks for. Package-private
 helpers: `ScenarioLine` (one line's tokens and the shared checks), `LinkLine` (a `link` line) and
 `AtAndExpectLines` (the second pass). `ScenarioParser` was split this way to stay near the 150-line aim.
@@ -371,9 +371,9 @@ Tests:
 
 ### M3. Selector and MII monitor (2026-11-22)
 
-Built to `docs/BUILD_PLAN.md` M3, after the oracle copy-back commit. The spec section 6 signatures are unchanged.
-`ActiveBackupSelector` also has `active()`, `reselect()` and `setReselect(Reselect)`, the setter the plan asks for:
-it only stores the policy (ASSUMPTIONS 18).
+Built to M3 of the build plan (kept outside this repo), after the oracle copy-back commit. The spec section 6
+signatures are unchanged. `ActiveBackupSelector` also has `active()`, `reselect()` and `setReselect(Reselect)`,
+the setter the plan asks for: it only stores the policy (ASSUMPTIONS 18).
 
 - Split of work: the selector reads the monitor views and never changes them; the monitor changes every view.
   `onLinkDisabled` applies ASSUMPTIONS 6 to up links only. When the active link is lost and no link is up, the
@@ -423,9 +423,9 @@ lost counts are checked again by `ScenarioFactoryTest` in M5. No oracle file was
 
 ### M4. Bonding gateway and traffic probe (2026-11-22)
 
-Built to `docs/BUILD_PLAN.md` M4. The spec section 6 signatures are unchanged. `LossRun` is a top-level record in
-`bench.traffic`, beside `PacketOutcome`: the spec lists it with `TrafficProbe` without saying it is nested, and
-`RunResult` in M5 can import it directly.
+Built to M4 of the build plan (kept outside this repo). The spec section 6 signatures are unchanged. `LossRun` is a
+top-level record in `bench.traffic`, beside `PacketOutcome`: the spec lists it with `TrafficProbe` without saying it
+is nested, and `RunResult` in M5 can import it directly.
 
 - `BondingGateway(BondConfig, List<LinkSpec>)` makes one `LinkState` per link in declaration order. `start` makes
   the first choice (ASSUMPTIONS 8) and then starts the `MiiMonitor`. A gateway serves one run: a second `start`
@@ -474,11 +474,12 @@ as expected while R18 only stores the policy. No oracle file was edited.
 
 ### M5. Runner, event log, replay tests and scenario tests (2026-11-22)
 
-Built to `docs/BUILD_PLAN.md` M5. Public in `bench.run`: `ChangeEvent`, `ExpectationResult` (plus `expected()`, the
-expectation in its file words, used for test names and output), `RunResult` (plus `allMet()`), `EventLog` with
-`sha256(List<String>)`, and `Runner.run(Scenario, long seed, Function<Scenario, Gateway>)`, the one signature change
-logged in S3. `Runner.bondingGateway(Scenario)` is the factory that `Main` and the tests pass as
-`Runner::bondingGateway`; it lives in `bench.run` because `bench.gateway` must not depend on `bench.scenario`.
+Built to M5 of the build plan (kept outside this repo). Public in `bench.run`: `ChangeEvent`, `ExpectationResult`
+(plus `expected()`, the expectation in its file words, used for test names and output), `RunResult` (plus
+`allMet()`), `EventLog` with `sha256(List<String>)`, and `Runner.run(Scenario, long seed, Function<Scenario,
+Gateway>)`, the one signature change logged in S3. `Runner.bondingGateway(Scenario)` is the factory that `Main` and
+the tests pass as `Runner::bondingGateway`; it lives in `bench.run` because `bench.gateway` must not depend on
+`bench.scenario`.
 
 - `EventLog` is the `GatewayListener` of the run, so model notes and link changes land in the log as the gateway
   reports them. The package-private `RecordingGateway` stands between the probe and the gateway: it passes every
@@ -588,8 +589,8 @@ After the cut:
 - `.\demo.cmd counts`: `Java lines (non-blank, non-comment, src/main plus src/test): 2853 in 55 files (cap 3700)`;
   longest line 119 characters; largest class 167 lines, `MiiMonitorTest`.
 - Budgets for the rest, in counted lines: M6 150, M7 260, M8 120, the test engineer's step 140, the review fixes
-  100. Together 770, which puts the projection at 3,623 against the cap of 3,700. `docs/BUILD_PLAN.md` carries the
-  rewritten M6 to M8 briefs.
+  100. Together 770, which puts the projection at 3,623 against the cap of 3,700. The build plan (in the repo then,
+  kept outside it since the publish-readiness pass) carries the rewritten M6 to M8 briefs.
 - Stop rule: if `counts` after any step plus the budgets still to come passes 3,700, that step stops and reports. A
   builder whose first green version is over its budget makes it leaner before committing. With the cut order used
   up, any further room comes from leaner code or from more of item 5 (the `RunnerTest` tests kept above), never from
@@ -597,11 +598,11 @@ After the cut:
 
 ### M6. Flakecheck and coverage checks (2026-11-23)
 
-Built to `docs/BUILD_PLAN.md` M6 as rewritten at the checkpoint (no seed sweep, no `coverage` command, no
-`CoverageTable`). Public in `bench.check`: `FlakeStatus`, `FlakeRow`, `FlakeReport` with `ready()` and `lines()` (the
-report as printed, so `Main` and M7's demo summary share one wording), and `Flakecheck.run(List<Scenario>, int
-sameSeedRuns, Function<Scenario, Gateway>)` with the constants `SEED` (42) and `DETERMINISM_BUG`. In `bench.report`:
-`RulesCsv` with `FILE` and `rows(Path)`.
+Built to M6 of the build plan (kept outside this repo) as rewritten at the checkpoint (no seed sweep, no `coverage`
+command, no `CoverageTable`). Public in `bench.check`: `FlakeStatus`, `FlakeRow`, `FlakeReport` with `ready()` and
+`lines()` (the report as printed, so `Main` and M7's demo summary share one wording), and
+`Flakecheck.run(List<Scenario>, int sameSeedRuns, Function<Scenario, Gateway>)` with the constants `SEED` (42) and
+`DETERMINISM_BUG`. In `bench.report`: `RulesCsv` with `FILE` and `rows(Path)`.
 
 - Status: each scenario runs once, then `sameSeedRuns - 1` more times, all at seed 42. A hash that differs from the
   first run's makes the row FLAKY with the reason "same seed, different event log: a determinism bug". Otherwise the
@@ -650,12 +651,12 @@ or an unchecked reader that M7 would then wrap), so they are left to the manager
 
 ### M7. Report, demo and full command line (2026-11-23)
 
-Built to `docs/BUILD_PLAN.md` M7 as rewritten at the checkpoint (no `--detail`, no `TimelinePrinter.detail`, no
-longest-outage column, no `TimelinePrinterTest`). Public in `bench.report`: `TimelinePrinter.plain(Scenario,
-RunResult)`, `ScenarioTable.format(List<RunResult>)`, `SampleOutput` with `HEADER`, `SCENARIOS`, `headline()`,
-`table()` and `demo(FlakeReport)`, and a fourth line in `Counts.block()`. In `bench.check`, `FlakeReport.readiness()`
-(the readiness line and each non-STABLE row's reason and replay command) was split out of `lines()`, which now calls
-it, so `flakecheck` and the demo print the same readiness wording.
+Built to M7 of the build plan (kept outside this repo) as rewritten at the checkpoint (no `--detail`, no
+`TimelinePrinter.detail`, no longest-outage column, no `TimelinePrinterTest`). Public in `bench.report`:
+`TimelinePrinter.plain(Scenario, RunResult)`, `ScenarioTable.format(List<RunResult>)`, `SampleOutput` with `HEADER`,
+`SCENARIOS`, `headline()`, `table()` and `demo(FlakeReport)`, and a fourth line in `Counts.block()`. In
+`bench.check`, `FlakeReport.readiness()` (the readiness line and each non-STABLE row's reason and replay command)
+was split out of `lines()`, which now calls it, so `flakecheck` and the demo print the same readiness wording.
 
 - `sample headline` is demo parts 2 to 4: the `failback-trap` story and plain timeline, the contrast line and the
   replay line. The replay line is in it because spec section 12 puts "a failover timeline and a replay command" on
@@ -710,9 +711,9 @@ come (M8 120, the test engineer 140, the review fixes 100) the projection is 365
 
 ### M8. README and its drift tests (2026-11-23)
 
-Built to `docs/BUILD_PLAN.md` M8. New: `README.md`, and in package `bench` (next to `MainTest`, because
-`Main.run` is package-private) `ReadmeBlocksTest`, `ReadmeFirstScreenTest` and `FixturePathCaseTest`. No main code
-changed.
+Built to M8 of the build plan (kept outside this repo). New: `README.md`, and in package `bench` (next to
+`MainTest`, because `Main.run` is package-private) `ReadmeBlocksTest`, `ReadmeFirstScreenTest` and
+`FixturePathCaseTest`. No main code changed.
 
 - README order follows spec section 12. First screen: the title, the spec's first line word for word, the
   `sample headline` block, the model line, "What this shows" as a list, and the spec's draft role line with an HTML
@@ -1097,3 +1098,34 @@ Runs:
   name is not part of the toolchain. No version, plugin or dependency changed; the diff is one line.
 - Decided by the session that ran the round 2 build, after the acceptance step, closing the open item that the
   skeleton, review and acceptance steps left for this decision.
+
+## Publish-readiness pass (2026-11-26)
+
+- Run by an AI agent that wrote no module of this repo. The pass builds nothing new: it takes out of the repo what
+  points at the build's private notes, hardens the workflow file and settles the findings left open for it, with no
+  behaviour change. Nothing was pushed, no remote was added, no tag was moved and no history was rewritten.
+- Decision ids such as R2-D7, R2-D28, R2-D34 and R2-D38, and plan step numbers such as "plan step 9" or "plan
+  section (d) step 11", refer to the build log and the plan kept outside this repo. The build spec, cited by
+  section number throughout this file, is kept outside this repo too.
+- Before any edit, at `360ddb2`: `.\mvnw.cmd -B "-DargLine=-Xmx512m" verify` with `MAVEN_OPTS` `-Xmx512m` gave BUILD
+  SUCCESS, `Tests run: 213, Failures: 0, Errors: 0, Skipped: 1`; `.\demo.cmd counts` gave 3680 counted lines in 69
+  files (cap 3700); `.\demo.cmd` exited 0, and its output was saved outside the repo for the comparison at the end.
+
+### P1. The build plan is kept outside the repo (2026-11-26)
+
+- `docs/BUILD_PLAN.md`, the module plan of S3, was copied to a private store outside this repo from the committed
+  blob (`git show HEAD:docs/BUILD_PLAN.md` at `360ddb2`), with a header added above the copied text. `cmp` of the
+  copied part against the blob found no difference. The file was then removed with `git rm`, and `docs/`, which
+  held nothing else, went with it. It stays in the git history; whether that history is rewritten before any push
+  is for Alex to decide.
+- Every reference to it was changed: 10 in this file and 2 in Java comments. S3 and the budget note after the cut
+  order record the plan as a file in the repo, so they now say "the build plan (in the repo then, kept outside it
+  since the publish-readiness pass)". M1 to M8 now say "Built to M1 (to M8) of the build plan (kept outside this
+  repo)". The README and the evidence files never named the file.
+- The two comments are the class Javadoc of `EventLog` (lines 14 and 15) and of `RunnerTest` (line 20), which cited
+  the plan's M5 for the event log format. The `EventLog` comment describes that format itself, so its first
+  sentence now ends without the citation and the list goes on with "The lines are". The `RunnerTest` comment now
+  points at the `EventLog` Javadoc. Why a Java file changed in a pass with no behaviour change: a comment that
+  names a file the repo does not hold sends the reader nowhere. Both are comment-only edits. Each comment keeps its
+  number of lines and every line stays under 120 characters, and comment lines are not counted, so `.\demo.cmd
+  counts` prints the same figures and every other line of both files stays where it was.

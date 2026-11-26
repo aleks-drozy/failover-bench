@@ -17,7 +17,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
 /**
- * The event log format and hash of docs/BUILD_PLAN.md M5, expectations not met, and the contrast column of
+ * The event log format and hash (described in EventLog), expectations not met, and the contrast column of
  * rules/RULES.csv run as edited scenarios.
  */
 class RunnerTest {
