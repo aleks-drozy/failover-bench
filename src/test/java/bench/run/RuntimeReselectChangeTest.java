@@ -15,8 +15,8 @@ import org.junit.jupiter.api.Test;
 class RuntimeReselectChangeTest {
 
     @Test
-    @Disabled("Left for Alex to write by hand: R18, the runtime change of primary_reselect. "
-            + "See the cheat sheet, drill 1.")
+    @Disabled("A practice exercise left "
+            + "unimplemented on purpose.")
     void thePendingScenarioMeetsEveryExpectation() {
         Scenario scenario = ScenarioParser.parse(Path.of("scenarios", "pending", "runtime-reselect-change.txt"));
         RunResult result = Runner.run(scenario, 42, Runner::bondingGateway);

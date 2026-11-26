@@ -1148,3 +1148,19 @@ Runs:
   `git ls-files` command that checked no cheat sheet file is in the repo. Each says the cheat sheet is not in the
   repo, which is still true. The disabled test's text is P3.
 - Kept, with Alex to decide: the role line of the README and the HTML comment above it that marks it a draft.
+
+### P3. The drill test message names no missing file; H10 settled (2026-11-26)
+
+- The `@Disabled` text of `RuntimeReselectChangeTest`, the one skipped test, pointed readers at a cheat sheet that
+  is not in the repo. Only the string literal changed, to "A practice exercise left unimplemented on purpose.",
+  split over the same two lines as before ("A practice exercise left " on line 18, `+ "unimplemented on purpose."`
+  on line 19), so no counted line was added or removed. No other change: the Javadoc above it still names R18 and
+  ASSUMPTIONS 18, and the test body is as it was.
+- This settles H10 under "Honesty review", declined then because spec section 11 set the old text word for word.
+  The new text leaves spec section 11 on purpose, for the reason H10 gave. M5 above, which describes the old text,
+  is a record of that step and is left as it is.
+- `.\demo.cmd counts` after the edit printed the same bytes as before the pass (`fc /b`): 3680 counted lines in 69
+  files, longest line 120 characters, largest class 177 lines, so the README counts block and its drift test still
+  hold. Free memory was read before the run.
+- `evidence/acceptance.txt` criterion 1 calls the skipped test "the @Disabled slot for the hand-written R18 rule",
+  which is still true, and is left as recorded.
