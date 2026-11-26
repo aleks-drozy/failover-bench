@@ -1164,3 +1164,28 @@ Runs:
   hold. Free memory was read before the run.
 - `evidence/acceptance.txt` criterion 1 calls the skipped test "the @Disabled slot for the hand-written R18 rule",
   which is still true, and is left as recorded.
+
+### P4. The workflow file pinned and hardened; S8 settled (2026-11-26)
+
+- `.github/workflows/ci.yml`, as S8 under "Security and determinism review" asked before the first run:
+  1. Each `uses:` is pinned to the full 40-character commit id of the newest full release tag in the major version
+     the file named, with that tag in a comment:
+     `actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0`,
+     `actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0` and
+     `actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0`.
+  2. The checkout step has `persist-credentials: false`, so its token is not left in the clone's git config.
+  3. The `build` job has `timeout-minutes: 30`. The default is 360 minutes, and `CrossJvmReplayTest` waits up to
+     180 seconds for its second JVM, so a hang would otherwise hold a runner for hours.
+  4. The top-level `permissions:` block with `contents: read` was already there and is unchanged; no job needs
+     more, upload-artifact included. The runner labels, the Temurin 25 setup and every `run` line are unchanged,
+     and so is the upload's `report/` line, which the skeleton file brought and this repo never fills.
+- How the ids were found: `git ls-remote https://github.com/actions/<name> "refs/tags/v*"` for each action, run on
+  2026-11-26. None of the three chosen tags has a peeled `^{}` line in that listing, so each is a lightweight tag
+  and its id is the commit id. The moving major tags peel to the same commits: `v6` of checkout, `v5` of
+  setup-java and `v6` of upload-artifact each list the same id as the pinned full tag.
+- Newer major versions exist and were not taken, because a new major is a change to try on a first run, not a pin:
+  checkout `v7.0.1`, setup-java `v6.3.0` and upload-artifact `v7.0.2` were the newest tags listed that day.
+- The file is no longer byte for byte the skeleton-green file that S1 and spec section 3 describe.
+  `evidence/timings.txt` section 7 records it as it was on 2026-11-23, with movable major tags, and is left as
+  recorded.
+- The workflow has still never run. README Limits says so, and that line changes only after a first green run.
