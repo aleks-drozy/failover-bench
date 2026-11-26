@@ -1189,3 +1189,51 @@ Runs:
   `evidence/timings.txt` section 7 records it as it was on 2026-11-23, with movable major tags, and is left as
   recorded.
 - The workflow has still never run. README Limits says so, and that line changes only after a first green run.
+
+### P5. The open items, restated with their state on 2026-11-26
+
+Earlier entries leave items for the orchestrator, the manager or a later step. Their state after this pass:
+
+1. S8, the workflow's movable major tags: done in P4.
+2. H10, the `@Disabled` text that pointed at the cheat sheet, raised for the orchestrator: done in P3.
+3. C13 and H8, the pom's display name, declined pending the orchestrator, and the same item at the end of S1:
+   settled by "Orchestrator decision 2026-11-24: the pom's display name" above. The pom's `<name>` is
+   `Failover Bench`.
+4. H7 and the item the DevOps step left for the docs step, the README times: done in the docs step. Every time in
+   the README comes from `evidence/timings.txt`, and `ReadmeBlocksTest` checks each one against that file.
+5. The cheat sheet, which the docs step left to a separate step: done, as acceptance criterion 25 records. It is
+   kept outside this repo.
+6. H9, the author field of every commit: unchanged. History is not rewritten, and no email address is written
+   into the repo.
+7. Declined, with the reasons given where they stand, and unchanged: A4 and A5 under "Adversarial review", the
+   fuller rewrite in C10, and widening `CrossJvmReplayTest` to every scenario (S1 under "Security and determinism
+   review"). Each needs counted Java lines, and 20 are left under the cap of 3700.
+
+For Alex to decide, none of them done here: the README role line and its draft marker; whether the git history is
+rewritten or squashed before any push, since it still holds the build plan and the wording P2 and P3 changed, and
+since commit ids in this file and the evidence would then break; a first run of the workflow, on a private copy
+first, before the README Limits line about it changes; and whether to time the demo again on a less loaded
+machine (the acceptance step's single rerun took 8.3 s, against the 34.088 s median the README quotes). A new
+figure needs a new section in `evidence/timings.txt` first, because `ReadmeBlocksTest` requires every time in the
+README to appear in that file.
+
+### P6. Checks after the pass (2026-11-26)
+
+- Run in the repo after P1 to P4 were committed, one run at a time, `MAVEN_OPTS` `-Xmx512m`:
+  1. `.\mvnw.cmd -B "-DargLine=-Xmx512m" clean verify`: BUILD SUCCESS, `Tests run: 213, Failures: 0, Errors: 0,
+     Skipped: 1`, the same as before the pass. The skipped test is `RuntimeReselectChangeTest`, and the Surefire
+     report gives the P3 text as its reason. `StructureTest`, `ReadmeBlocksTest`, `ReadmeFirstScreenTest`,
+     `AsciiSourceTest`, `FixturePathCaseTest`, `CrossJvmReplayTest` and `ScenarioFactoryTest` (90 tests) passed.
+  2. `.\demo.cmd`: exit 0. Its output equals the output saved before the pass, byte for byte (`fc /b`).
+  3. `.\demo.cmd counts`: the same bytes as before the pass (`fc /b`), 3680 counted lines in 69 files (cap 3700).
+  4. `.\demo.cmd replay failback-trap --seed 42`: exit 0 and
+     `sha256 cafd24d02feab2e5ab4295ced466a4415c4d7f06ac962a610c263c9aa41668b4`, the hash `GoldenHashTest` pins.
+- The publish wording check, a company-name check and a check for both dashes, with the patterns typed on the
+  command line only, over every tracked file: no match apart from the ordinary words P2 lists and the record of the
+  removed file in P1. Every file this pass touched holds ASCII only, and no line it added uses a word the spec
+  bans. Each new commit message was read back with `git log --format=%B` and checked the same way.
+- `git remote -v` prints nothing. The repo has no tag, and none was added.
+- Free memory was read before every Maven, demo and java run of this pass, against a floor of 1,536 MB: 2941, 2949
+  and 2938 MB before the three runs before any edit, 2794 MB before the P3 counts run, then 2855, 2864, 2755 and
+  2768 MB before the four runs above, so no run waited. Every reading is in `C:\scratch\round4-memory.log`, outside
+  the repo. The final `.\mvnw.cmd -B verify` ran after this entry was written.
