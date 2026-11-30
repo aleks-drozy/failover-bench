@@ -124,7 +124,7 @@ Scenario files (pending/ not counted): 16 with 90 expectations
 - Active-backup mode and the MII monitor only. No ARP monitor, and no 802.3ad (LACP) or any other bonding mode.
 - Virtual time leaves out interrupts, driver and NIC timing.
 - Built and run on JDK 26 only, on Windows 11.
-- The GitHub Actions workflow in `.github/workflows/ci.yml` has not been run.
+- The GitHub Actions workflow in `.github/workflows/ci.yml` first ran on 2026-11-30 and passed on Ubuntu and Windows.
 - Cut for size: the sweep over many seeds and the scenario with random loss. `flakecheck` makes same-seed runs only, and no shipped scenario uses random loss, although the format and the model support it. A copy of that scenario is kept under `src/test/scenarios/` for the replay tests only.
 - Every shipped scenario has `randomness no`, so it logs the same for any seed: `replay` with `--seed 7` prints the same hash as with `--seed 42`. The seed matters only to a scenario with `randomness yes` and to the schedules of `SeededInvariantsTest`.
 - Within one poll the model examines the links one at a time (model choice 13 in [ASSUMPTIONS.md](ASSUMPTIONS.md)). So when two links change at once, a link the poll has not reached yet can still be put in use, and the active link can change twice in one millisecond, which counts as two changes.
