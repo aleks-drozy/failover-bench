@@ -28,7 +28,6 @@ What this shows:
 - Test results in the JUnit XML format that Surefire writes.
 - Java and JUnit 5.
 
-<!-- Role line: a draft for Alex to confirm before any push. -->
 Commissioned by Alex. Researched, chosen, designed, written and tested by AI agents.
 
 ## How to run
